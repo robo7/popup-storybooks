@@ -3,9 +3,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from './harness.js';
-import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js';
-import { WATCH_SCENES, PRACTICE_ITEMS, NUMBER_WORDS, StoryAudio, makeChoices } from './story.js';
+import { createHarness } from './harness.js?v=20261210-7';
+import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261210-7';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices } from './story.js?v=20261210-7';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
@@ -691,13 +691,19 @@ function setStage({ actors = [], operator = null, props = [] }, immediate = fals
 
   const nextSet = new Set(nextEntries.map((item) => item.entry));
 
-  // Fold out pieces leaving the stage
+  // Fold out pieces leaving the stage (instant hide on immediate mode/group switch to prevent ghost overlap)
   let outDelay = 0;
   for (const old of activeStage) {
     if (!nextSet.has(old)) {
-      foldingOut.add(old);
-      H.fold(old.hinge, false, immediate ? 0 : outDelay);
-      outDelay += 0.04;
+      if (immediate) {
+        old.hinge.set(0);
+        old.hinge.group.visible = false;
+        foldingOut.delete(old);
+      } else {
+        foldingOut.add(old);
+        H.fold(old.hinge, false, outDelay);
+        outDelay += 0.04;
+      }
     }
   }
   activeStage.clear();
@@ -748,9 +754,6 @@ function updateStageAnimations(t, dt) {
       foldingOut.delete(entry);
     }
   }
-
-  // Advance Watch Story beat timeline on the harness clock
-  tickWatchStory(dt);
 
   // Cheerful paper hop, glide & arm wave (rotation & gentle lift, never squash-stretch!)
   for (const entry of activeStage) {
@@ -822,43 +825,131 @@ function foldMeadow(open) {
 H.cue(0.12, () => {
   foldMeadow(true);
   if (!flags.TEST) {
-    startWatchScene(0, { autoplay: true, speak: true, immediate: true });
+    renderMeet(1, { speak: true, immediate: true });
   }
 });
 
-// ---- 8. Tap / Click 3D Number Blocks to Count Out Loud ----
-const audio = new StoryAudio();
-const soundHintBtn = document.getElementById('btn-sound-hint');
+// ---- 8. Tap / Click 3D Number Blocks & Bilingual State ----
+function getInitialLang() {
+  try {
+    const saved = localStorage.getItem('number_meadow_lang');
+    if (saved === 'zh' || saved === 'en') return saved;
+  } catch {
+    // ignore
+  }
+  return 'en';
+}
 
-function syncSoundHint() {
-  if (!soundHintBtn) return;
-  const shouldShow = !audio.unlocked && !audio.muted && !flags.TEST && !new URLSearchParams(location.search).has('capture');
-  soundHintBtn.hidden = !shouldShow;
+const initialLang = getInitialLang();
+const audio = new StoryAudio(initialLang);
+
+const state = {
+  lang: initialLang,      // 'en' | 'zh'
+  mode: 'meet',           // 'meet' | 'practice'
+  meetN: 1,
+  // Practice sub-mode: 'quiz' (1-10 shape-matched) | 'custom' (Add & Subtract)
+  practiceSub: 'quiz',
+  practiceIndex: 0,
+  practiceSolved: false,
+  solvedIds: new Set(),
+  autoNextTimer: null,
+  // Custom Add & Subtract inside Practice
+  customA: 3,
+  customOp: '+',
+  customB: 2,
+  customSolved: false,
+};
+
+function t() {
+  return UI_COPY[state.lang] || UI_COPY.en;
+}
+function loc(obj) {
+  if (obj == null) return '';
+  if (typeof obj === 'string') return obj;
+  return obj[state.lang] ?? obj.en ?? '';
+}
+function numWord(n) {
+  return state.lang === 'zh' ? NUMBER_WORDS_ZH[n] : NUMBER_WORDS[n];
+}
+
+function clearAutoNext() {
+  if (state.autoNextTimer) {
+    clearTimeout(state.autoNextTimer);
+    state.autoNextTimer = null;
+  }
+}
+
+function blockScale(n) {
+  if (n === 7) return 0.76;
+  if (n === 10) return 0.86;
+  if (n === 8 || n === 5) return 0.92;
+  return 1;
+}
+
+// ---- 9. Minimal Dynamic Island UI Wiring ----
+const ui = {
+  shell: document.getElementById('ui-shell'),
+  btnLang: document.getElementById('btn-lang'),
+  btnFold: document.getElementById('btn-fold'),
+  modeMeetBtn: document.getElementById('btn-mode-meet'),
+  modePracticeBtn: document.getElementById('btn-mode-practice'),
+  btnMute: document.getElementById('btn-mute'),
+  iconSoundOn: document.getElementById('icon-sound-on'),
+  iconSoundOff: document.getElementById('icon-sound-off'),
+  btnTapRead: document.getElementById('btn-tap-read'),
+  tapReadLabel: document.getElementById('tap-read-label'),
+  // Meet 1-10 Panel
+  meetPanel: document.getElementById('meet-panel'),
+  meetEq: document.getElementById('meet-eq'),
+  meetCatStrip: document.getElementById('meet-cat-strip'),
+  meetBtnPrev: document.getElementById('meet-btn-prev'),
+  meetBtnNext: document.getElementById('meet-btn-next'),
+  // Practice Panel (Quiz + Add & Subtract)
+  practicePanel: document.getElementById('practice-panel'),
+  practiceTabQuiz: document.getElementById('practice-tab-quiz'),
+  practiceTabCustom: document.getElementById('practice-tab-custom'),
+  practiceEq: document.getElementById('practice-eq'),
+  practiceQuizBox: document.getElementById('practice-quiz-box'),
+  practiceCustomBox: document.getElementById('practice-custom-box'),
+  practiceCatStrip: document.getElementById('practice-cat-strip'),
+  practiceOpTag: document.getElementById('practice-op-tag'),
+  practiceChoices: document.getElementById('practice-choices'),
+  practiceInlineNext: document.getElementById('practice-inline-next'),
+  practiceBtnPrev: document.getElementById('practice-btn-prev'),
+  practiceBtnNext: document.getElementById('practice-btn-next'),
+  practiceDots: document.getElementById('practice-dots'),
+  // Custom Add & Subtract controls inside Practice
+  customAVal: document.getElementById('custom-a-val'),
+  customOpBtn: document.getElementById('custom-op-btn'),
+  customBVal: document.getElementById('custom-b-val'),
+  customChoices: document.getElementById('custom-choices'),
+};
+
+if (flags.TEST || new URLSearchParams(location.search).has('capture')) {
+  if (ui.shell) ui.shell.style.display = 'none';
+}
+
+function syncTapReadPill() {
+  if (!ui.btnTapRead) return;
+  if (ui.tapReadLabel) ui.tapReadLabel.textContent = t().tapToRead;
+  ui.btnTapRead.classList.toggle('needs-unlock', !audio.unlocked && !audio.muted);
 }
 
 function handleFirstAudioGesture(e) {
   if (audio.unlocked) return;
   const target = e?.target;
   const isOwnSpeakingBtn = target instanceof Element && Boolean(
-    target.closest('button:not(#btn-sound-hint)')
+    target.closest('button')
   );
   audio.unlock({ playPending: !isOwnSpeakingBtn });
-  syncSoundHint();
+  syncTapReadPill();
 }
 
 window.addEventListener('touchstart', handleFirstAudioGesture, { passive: true, capture: true });
 window.addEventListener('pointerdown', handleFirstAudioGesture, { passive: true, capture: true });
 window.addEventListener('click', handleFirstAudioGesture, { capture: true });
 window.addEventListener('keydown', handleFirstAudioGesture, { capture: true });
-soundHintBtn?.addEventListener('click', () => {
-  audio.unlock();
-  syncSoundHint();
-  if (state.mode === 'watch' && !audio.pendingSpeech) {
-    const b = WATCH_SCENES[state.watchScene]?.beats[state.watchBeat];
-    if (b?.speak) audio.speak(b.speak);
-  }
-});
-syncSoundHint();
+
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = null;
@@ -889,104 +980,162 @@ H.renderer.domElement.addEventListener('pointerup', (e) => {
   onBlockTapped(entry);
 });
 
-function countOutLoudText(n) {
+function countSequence(n) {
   const seq = [];
-  for (let i = 1; i <= n; i++) seq.push(NUMBER_WORDS[i]);
-  return `${seq.join(', ')}! I am ${NUMBER_WORDS[n]}!`;
+  for (let i = 1; i <= n; i++) seq.push(numWord(i));
+  return state.lang === 'zh' ? seq.join('、') : seq.join(', ');
+}
+
+function countOutLoudText(n) {
+  return t().countSpeak(n, countSequence(n));
+}
+
+function meetSpeakText(n) {
+  return t().meetSpeak(n, countSequence(n));
 }
 
 function onBlockTapped(entry) {
   triggerBlockHop(entry);
   audio.chimeCount(entry.n);
-  const x = entry.hinge.group.position.x;
-  const z = entry.hinge.group.position.z;
-  confetti.spawn([x, entry.node.userData.height * 0.7, z], { count: 14, speed: [0.8, 1.5], upBoost: 0.9 });
-
-  // In Practice item 1 ("Find Number One"), tapping Block 1 solves it right away!
-  if (state.mode === 'practice' && state.practiceIndex === 0 && !state.practiceSolved) {
-    solvePracticeItem(1);
-    return;
-  }
   audio.speak(countOutLoudText(entry.n));
-  setFeedback(`${NUMBER_WORDS[entry.n]}! (${Array.from({ length: entry.n }, (_, i) => i + 1).join(' · ')})`);
 }
 
-// ---- 9. Watch Story First -> Then Practice -> Play 1-10 UI Wiring ----
-const ui = {
-  shell: document.getElementById('ui-shell'),
-  modeWatchBtn: document.getElementById('btn-mode-watch'),
-  modePracticeBtn: document.getElementById('btn-mode-practice'),
-  modePlayBtn: document.getElementById('btn-mode-play'),
-  btnRead: document.getElementById('btn-read'),
-  btnMute: document.getElementById('btn-mute'),
-  btnFold: document.getElementById('btn-fold'),
-  // Watch Story Panel
-  watchPanel: document.getElementById('watch-panel'),
-  watchBadge: document.getElementById('watch-badge'),
-  watchEq: document.getElementById('watch-eq'),
-  watchTitle: document.getElementById('watch-title'),
-  watchText: document.getElementById('watch-text'),
-  watchProgressBar: document.getElementById('watch-progress-bar'),
-  watchBtnPlay: document.getElementById('watch-btn-play'),
-  watchBtnReplay: document.getElementById('watch-btn-replay'),
-  watchBtnPrev: document.getElementById('watch-btn-prev'),
-  watchBtnNext: document.getElementById('watch-btn-next'),
-  watchBtnPractice: document.getElementById('watch-btn-practice'),
-  watchDots: document.getElementById('watch-dots'),
-  // Practice Panel
-  practicePanel: document.getElementById('practice-panel'),
-  practiceBadge: document.getElementById('practice-badge'),
-  practiceStars: document.getElementById('practice-stars'),
-  practiceEq: document.getElementById('practice-eq'),
-  practiceTitle: document.getElementById('practice-title'),
-  practiceText: document.getElementById('practice-text'),
-  practiceChoices: document.getElementById('practice-choices'),
-  practiceFeedback: document.getElementById('practice-feedback'),
-  practiceBtnPrev: document.getElementById('practice-btn-prev'),
-  practiceBtnNext: document.getElementById('practice-btn-next'),
-  practiceDots: document.getElementById('practice-dots'),
-  // Play 1-10 Lab controls
-  playPanel: document.getElementById('play-panel'),
-  playTabMath: document.getElementById('play-tab-math'),
-  playTabMeet: document.getElementById('play-tab-meet'),
-  playMathBox: document.getElementById('play-math-box'),
-  playMeetBox: document.getElementById('play-meet-box'),
-  playAVal: document.getElementById('play-a-val'),
-  playOpBtn: document.getElementById('play-op-btn'),
-  playBVal: document.getElementById('play-b-val'),
-  playEqText: document.getElementById('play-eq-text'),
-  playChoices: document.getElementById('play-choices'),
-  playFeedback: document.getElementById('play-feedback'),
-  meetStrip: document.getElementById('meet-strip'),
-  meetFeedback: document.getElementById('meet-feedback'),
-};
-
-if (flags.TEST || new URLSearchParams(location.search).has('capture')) {
-  if (ui.shell) ui.shell.style.display = 'none';
+function readCurrentStage() {
+  audio.unlock({ playPending: false });
+  syncTapReadPill();
+  if (state.mode === 'meet') {
+    for (const entry of activeStage) {
+      if (entry.kind === 'block') triggerBlockHop(entry, 0);
+    }
+    audio.chimeCount(state.meetN);
+    audio.speak(meetSpeakText(state.meetN));
+  } else if (state.practiceSub === 'quiz') {
+    const item = ALL_LESSONS[state.practiceIndex];
+    audio.chimeDing();
+    audio.speak(state.practiceSolved ? loc(item.solvedSpeak) : loc(item.askSpeak));
+  } else {
+    const ans = state.customOp === '+' ? state.customA + state.customB : state.customA - state.customB;
+    audio.chimeDing();
+    audio.speak(
+      state.customSolved
+        ? t().playCorrect(state.customA, state.customOp, state.customB, ans)
+        : t().playAsk(state.customA, state.customOp, state.customB)
+    );
+  }
 }
 
-const state = {
-  mode: 'watch',          // 'watch' | 'practice' | 'play'
-  // Watch Story animation state
-  watchScene: 0,
-  watchBeat: 0,
-  watchElapsed: 0,
-  watchPlaying: true,
-  watchFinished: false,
-  // Practice state
-  practiceIndex: 0,
-  practiceSolved: false,
-  earnedStars: new Set(),
-  // Play 1-10 state
-  playSub: 'math',        // 'math' | 'meet'
-  playA: 3,
-  playOp: '+',
-  playB: 2,
-  playSolved: false,
-  meetN: 6,
-};
+ui.btnTapRead?.addEventListener('click', readCurrentStage);
 
-/** Render tactile counting dots inside a choice card (grouped cleanly in rows of up to 5). */
+function buildCatStrip(container, onPick) {
+  if (!container) return;
+  container.innerHTML = '';
+  for (let n = 1; n <= 10; n++) {
+    const spec = BLOCK_SPECS[n];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cat-num';
+    btn.dataset.num = String(n);
+    btn.textContent = String(n);
+    btn.style.setProperty('--chip-col', n === 10 ? '#cc4b37' : spec.color);
+    btn.addEventListener('click', () => onPick(n));
+    container.appendChild(btn);
+  }
+}
+
+buildCatStrip(ui.meetCatStrip, (num) => {
+  renderMeet(num, { speak: true, immediate: true });
+});
+buildCatStrip(ui.practiceCatStrip, (num) => {
+  clearAutoNext();
+  renderPracticeItem((num - 1) * 4, { speak: true, immediate: true });
+});
+
+function syncCatStrip(container, activeNum, showSolved = false) {
+  if (!container) return;
+  container.querySelectorAll('.cat-num').forEach((btn) => {
+    const n = Number(btn.dataset.num);
+    btn.classList.toggle('active', n === activeNum);
+    if (showSolved) {
+      const grp = NUMBER_GROUPS[n - 1];
+      const allSolved = grp.lessons.every((ls) => state.solvedIds.has(ls.id));
+      btn.classList.toggle('done', allSolved);
+    }
+  });
+}
+
+function updateOpTag(el, kind) {
+  if (!el) return;
+  el.textContent = kind === 'add' ? t().addTag : t().subTag;
+  el.classList.toggle('is-add', kind === 'add');
+  el.classList.toggle('is-sub', kind === 'sub');
+}
+
+function syncSoundIcons() {
+  if (ui.btnMute) {
+    ui.btnMute.classList.toggle('is-muted', audio.muted);
+    ui.btnMute.setAttribute('aria-pressed', String(audio.muted));
+    ui.btnMute.setAttribute('aria-label', t().soundToggleAria);
+  }
+}
+
+function applyStaticCopy() {
+  const c = t();
+  document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = c.pageTitle;
+  if (ui.btnLang) {
+    ui.btnLang.textContent = c.langSwitch;
+    ui.btnLang.setAttribute('aria-label', c.langAria);
+  }
+  if (ui.btnFold) {
+    ui.btnFold.textContent = bookOpen ? c.foldBook : c.openBook;
+    ui.btnFold.classList.toggle('is-open-cta', !bookOpen);
+  }
+  if (ui.modeMeetBtn) ui.modeMeetBtn.textContent = c.modeMeet;
+  if (ui.modePracticeBtn) ui.modePracticeBtn.textContent = c.modePractice;
+  if (ui.practiceTabQuiz) ui.practiceTabQuiz.textContent = c.practiceTabQuiz;
+  if (ui.practiceTabCustom) ui.practiceTabCustom.textContent = c.practiceTabCustom;
+  if (ui.practiceInlineNext) ui.practiceInlineNext.textContent = `${c.next} ›`;
+  syncSoundIcons();
+  syncTapReadPill();
+}
+
+function setLang(lang, { speakNow = false } = {}) {
+  const next = lang === 'zh' ? 'zh' : 'en';
+  state.lang = next;
+  try {
+    localStorage.setItem('number_meadow_lang', next);
+  } catch {
+    // ignore
+  }
+  audio.setLang(next);
+  applyStaticCopy();
+
+  if (state.mode === 'meet') {
+    ui.meetEq.textContent = `${state.meetN} · ${numWord(state.meetN)}`;
+    if (speakNow) audio.speak(meetSpeakText(state.meetN));
+  } else if (state.practiceSub === 'quiz') {
+    const lesson = ALL_LESSONS[state.practiceIndex];
+    updateOpTag(ui.practiceOpTag, lesson.kind);
+    if (speakNow) {
+      audio.speak(state.practiceSolved ? loc(lesson.solvedSpeak) : loc(lesson.askSpeak));
+    }
+  } else if (speakNow) {
+    const ans = state.customOp === '+' ? state.customA + state.customB : state.customA - state.customB;
+    audio.speak(
+      state.customSolved
+        ? t().playCorrect(state.customA, state.customOp, state.customB, ans)
+        : t().playAsk(state.customA, state.customOp, state.customB)
+    );
+  }
+}
+
+ui.btnLang?.addEventListener('click', () => {
+  audio.unlock({ playPending: false });
+  setLang(state.lang === 'en' ? 'zh' : 'en', { speakNow: true });
+});
+
+applyStaticCopy();
+
 function renderDotsHtml(n, color) {
   let html = '<span class="dot-grid">';
   for (let i = 0; i < n; i++) {
@@ -995,146 +1144,46 @@ function renderDotsHtml(n, color) {
   return html + '</span>';
 }
 
-function setFeedback(msg) {
-  if (state.mode === 'watch' && ui.watchText) ui.watchText.textContent = msg;
-  if (state.mode === 'practice' && ui.practiceFeedback) ui.practiceFeedback.textContent = msg;
-  if (state.mode === 'play' && state.playSub === 'math' && ui.playFeedback) ui.playFeedback.textContent = msg;
-  if (state.mode === 'play' && state.playSub === 'meet' && ui.meetFeedback) ui.meetFeedback.textContent = msg;
-}
+// ---- 9a. Meet 1-10 Mode ----
+function renderMeet(n, { speak = true, immediate = true } = {}) {
+  state.meetN = Math.max(1, Math.min(10, n));
+  ui.meetEq.textContent = `${state.meetN} · ${numWord(state.meetN)}`;
+  syncCatStrip(ui.meetCatStrip, state.meetN, false);
+  if (ui.meetBtnPrev) ui.meetBtnPrev.disabled = state.meetN <= 1;
+  if (ui.meetBtnNext) ui.meetBtnNext.disabled = state.meetN >= 10;
 
-// ---- 9a. Watch Story Animated Sequencer ----
-function renderWatchDots() {
-  if (!ui.watchDots) return;
-  ui.watchDots.innerHTML = WATCH_SCENES.map((s, i) =>
-    `<button class="pip ${i === state.watchScene ? 'active' : ''}" data-scene="${i}" aria-label="Scene ${i + 1}"></button>`
-  ).join('');
-  ui.watchDots.querySelectorAll('.pip').forEach((btn) => {
-    btn.addEventListener('click', () => startWatchScene(Number(btn.dataset.scene), { autoplay: true, speak: true }));
-  });
-}
-
-function updateWatchControls() {
-  if (!ui.watchBtnPlay) return;
-  ui.watchBtnPlay.textContent = state.watchFinished ? 'Watch Again' : (state.watchPlaying ? 'Pause' : 'Play');
-  ui.watchBtnPrev.disabled = state.watchScene === 0;
-  ui.watchBtnNext.disabled = state.watchScene === WATCH_SCENES.length - 1;
-  ui.watchBtnPractice.classList.toggle('highlight', state.watchFinished || state.watchScene === WATCH_SCENES.length - 1);
-}
-
-function runWatchBeat(sceneIdx, beatIdx, { speak = true, immediate = false } = {}) {
-  const scene = WATCH_SCENES[sceneIdx];
-  const beat = scene.beats[beatIdx];
-  state.watchScene = sceneIdx;
-  state.watchBeat = beatIdx;
-  state.watchElapsed = 0;
-
-  ui.watchBadge.textContent = scene.badge;
-  ui.watchTitle.textContent = scene.title;
-  ui.watchEq.textContent = beat.equation;
-  ui.watchText.textContent = beat.text;
-  renderWatchDots();
-  updateWatchControls();
-
-  if (beat.stage) {
-    setStage(beat.stage, immediate);
-  }
-  if (beat.glideToCenter) {
-    // Animate active blocks hopping inward to hug together before combining!
-    for (const entry of activeStage) {
-      if (entry.kind === 'block') {
-        startBlockGlide(entry, entry.hinge.group.position.x * 0.16, beat.duration * 0.9);
-      }
-    }
-  }
-  if (beat.glideSplitRight) {
-    // Animate the subtracted block hopping happily away toward the bunny/bird!
-    const blocks = Array.from(activeStage).filter((e) => e.kind === 'block');
-    if (blocks.length >= 2) {
-      blocks.sort((a, b) => a.hinge.group.position.x - b.hinge.group.position.x);
-      startBlockGlide(blocks[blocks.length - 1], blocks[blocks.length - 1].hinge.group.position.x + 2.2, beat.duration * 0.9);
-    }
-  }
-  if (beat.paradeWave) {
-    const blocks = Array.from(activeStage).filter((e) => e.kind === 'block').sort((a, b) => a.n - b.n);
-    blocks.forEach((b, idx) => triggerBlockHop(b, 0.55 + idx * 0.34));
-  } else if (beat.hopAll || beat.celebrate) {
-    const delay = beat.stage ? 0.45 : 0.05;
-    for (const entry of activeStage) {
-      if (entry.kind === 'block') triggerBlockHop(entry, delay);
-    }
-  }
-
-  if (beat.confettiAt) {
-    confetti.spawn(beat.confettiAt, { count: beat.celebrate ? 30 : 14, speed: [1.0, 1.9], upBoost: 1.05 });
+  setStage({
+    actors: [{ n: state.meetN, x: 0, z: -3.5, scale: blockScale(state.meetN) }],
+    props: [],
+  }, immediate);
+  for (const entry of activeStage) {
+    if (entry.kind === 'block') triggerBlockHop(entry, 0.25);
   }
   if (speak) {
-    if (beat.celebrate) audio.chimeCelebrate();
-    else if (beat.chime) audio.chimeCount(beat.chime);
-    if (beat.speak) audio.speak(beat.speak);
+    audio.chimeCount(state.meetN);
+    audio.speak(meetSpeakText(state.meetN));
   }
 }
 
-function startWatchScene(sceneIdx, { autoplay = true, speak = true, immediate = false } = {}) {
-  const clamped = Math.max(0, Math.min(WATCH_SCENES.length - 1, sceneIdx));
-  state.watchFinished = false;
-  state.watchPlaying = autoplay;
-  runWatchBeat(clamped, 0, { speak, immediate });
-}
-
-function tickWatchStory(dt) {
-  if (state.mode !== 'watch' || !state.watchPlaying || state.watchFinished) return;
-  const scene = WATCH_SCENES[state.watchScene];
-  const beat = scene.beats[state.watchBeat];
-  state.watchElapsed += dt;
-
-  // Update slim paper progress ribbon across the 8 scenes
-  if (ui.watchProgressBar) {
-    const beatFrac = Math.min(1, state.watchElapsed / beat.duration);
-    const sceneFrac = (state.watchBeat + beatFrac) / scene.beats.length;
-    const totalPct = ((state.watchScene + sceneFrac) / WATCH_SCENES.length) * 100;
-    ui.watchProgressBar.style.width = `${Math.min(100, totalPct).toFixed(1)}%`;
-  }
-
-  if (state.watchElapsed < beat.duration) return;
-
-  // Advance to next beat in this scene, or next scene, or finish story and invite to Practice!
-  if (state.watchBeat + 1 < scene.beats.length) {
-    runWatchBeat(state.watchScene, state.watchBeat + 1, { speak: true });
-  } else if (state.watchScene + 1 < WATCH_SCENES.length) {
-    startWatchScene(state.watchScene + 1, { autoplay: true, speak: true });
-  } else {
-    state.watchPlaying = false;
-    state.watchFinished = true;
-    ui.watchText.textContent = 'Story complete! Now tap "Start Practice" to try the number puzzles!';
-    updateWatchControls();
-  }
-}
-
-// ---- 9b. Practice Mode with 7 Cut-Paper Star Rewards ----
-function renderPracticeStars() {
-  if (!ui.practiceStars) return;
-  ui.practiceStars.innerHTML = PRACTICE_ITEMS.map((item, i) =>
-    `<span class="star-pip ${state.earnedStars.has(i) ? 'earned' : ''}" title="Question ${i + 1}">★</span>`
-  ).join('');
-}
-
+// ---- 9b. Practice Mode (Sub 1: 1-10 Quizzes | Sub 2: Custom Add & Subtract) ----
 function renderPracticeItem(idx, { speak = true, immediate = false } = {}) {
-  state.practiceIndex = Math.max(0, Math.min(PRACTICE_ITEMS.length - 1, idx));
-  const item = PRACTICE_ITEMS[state.practiceIndex];
-  state.practiceSolved = state.earnedStars.has(state.practiceIndex);
+  clearAutoNext();
+  state.practiceIndex = Math.max(0, Math.min(ALL_LESSONS.length - 1, idx));
+  const item = ALL_LESSONS[state.practiceIndex];
+  state.practiceSolved = state.solvedIds.has(item.id);
 
-  ui.practiceBadge.textContent = item.badge;
-  ui.practiceTitle.textContent = item.title;
-  ui.practiceText.textContent = item.text;
-  ui.practiceEq.textContent = state.practiceSolved ? item.solvedEquation : item.equation;
-  ui.practiceFeedback.textContent = state.practiceSolved ? item.celebrationText : '';
-  renderPracticeStars();
+  ui.practiceEq.textContent = state.practiceSolved ? item.solvedEq : item.questionEq;
+  updateOpTag(ui.practiceOpTag, item.kind);
+  syncCatStrip(ui.practiceCatStrip, item.group, true);
 
-  ui.practiceDots.innerHTML = PRACTICE_ITEMS.map((_, i) =>
-    `<button class="pip ${i === state.practiceIndex ? 'active' : ''}" data-p="${i}" aria-label="Practice ${i + 1}"></button>`
-  ).join('');
+  const baseIdx = (item.group - 1) * 4;
+  ui.practiceDots.innerHTML = [0, 1, 2, 3].map((slot) => {
+    const ls = ALL_LESSONS[baseIdx + slot];
+    const cls = slot === item.slot ? 'active' : (state.solvedIds.has(ls.id) ? 'solved' : '');
+    return `<button class="pip ${cls}" data-idx="${baseIdx + slot}" aria-label="Question ${slot + 1}"></button>`;
+  }).join('');
   ui.practiceDots.querySelectorAll('.pip').forEach((btn) => {
-    btn.addEventListener('click', () => renderPracticeItem(Number(btn.dataset.p)));
+    btn.addEventListener('click', () => renderPracticeItem(Number(btn.dataset.idx), { speak: true, immediate: true }));
   });
 
   ui.practiceChoices.innerHTML = '';
@@ -1148,19 +1197,25 @@ function renderPracticeItem(idx, { speak = true, immediate = false } = {}) {
     ui.practiceChoices.appendChild(btn);
   });
 
+  const hasNext = state.practiceIndex < ALL_LESSONS.length - 1;
   ui.practiceBtnPrev.disabled = state.practiceIndex === 0;
-  ui.practiceBtnNext.disabled = state.practiceIndex === PRACTICE_ITEMS.length - 1;
-  ui.practiceBtnNext.classList.toggle('highlight', state.practiceSolved && state.practiceIndex < PRACTICE_ITEMS.length - 1);
+  ui.practiceBtnNext.disabled = !hasNext;
+  if (ui.practiceInlineNext) {
+    ui.practiceInlineNext.hidden = !(state.practiceSolved && hasNext);
+  }
 
-  setStage(state.practiceSolved ? { actors: item.celebrationActors, props: item.celebrationProps } : item.stage, immediate);
-  if (speak) audio.speak(item.speakText);
+  setStage(state.practiceSolved ? item.answerStage : item.stage, immediate);
+  if (speak) audio.speak(loc(item.askSpeak));
 }
 
 function handlePracticeChoice(num, btnEl) {
-  const item = PRACTICE_ITEMS[state.practiceIndex];
+  const item = ALL_LESSONS[state.practiceIndex];
   if (state.practiceSolved) {
-    audio.chimeCount(item.answer);
-    audio.speak(item.celebrationText);
+    if (state.practiceIndex < ALL_LESSONS.length - 1) {
+      renderPracticeItem(state.practiceIndex + 1, { speak: true, immediate: true });
+    } else {
+      audio.chimeDing();
+    }
     return;
   }
   if (num === item.answer) {
@@ -1171,66 +1226,73 @@ function handlePracticeChoice(num, btnEl) {
     void btnEl.offsetWidth;
     btnEl.classList.add('nudge');
     const hint = item.kind === 'sub'
-      ? `Almost! Start with ${item.a} and take away ${item.b}. Let's count!`
-      : `Almost! Tap the blocks on the mat to count them together!`;
-    ui.practiceFeedback.textContent = hint;
+      ? t().practiceHintSub(item.a, item.b)
+      : t().practiceHintAdd;
     audio.speak(hint);
   }
 }
 
 function solvePracticeItem(num, btnEl = null) {
-  const item = PRACTICE_ITEMS[state.practiceIndex];
+  clearAutoNext();
+  const item = ALL_LESSONS[state.practiceIndex];
   state.practiceSolved = true;
-  state.earnedStars.add(state.practiceIndex);
-  renderPracticeStars();
+  state.solvedIds.add(item.id);
+  syncCatStrip(ui.practiceCatStrip, item.group, true);
 
   if (btnEl) btnEl.classList.add('correct');
   ui.practiceChoices.querySelectorAll('.choice-card').forEach((el) => {
     if (Number(el.querySelector('.choice-num')?.textContent) === item.answer) el.classList.add('correct');
   });
 
-  ui.practiceEq.textContent = item.solvedEquation;
-  const allDone = state.earnedStars.size === PRACTICE_ITEMS.length;
-  ui.practiceFeedback.textContent = allDone
-    ? 'All 7 stars earned! Try Play 1–10 to build numbers up to Ten!'
-    : item.celebrationText;
-  ui.practiceBtnNext.classList.toggle('highlight', state.practiceIndex < PRACTICE_ITEMS.length - 1);
+  ui.practiceEq.textContent = item.solvedEq;
+  const hasNext = state.practiceIndex < ALL_LESSONS.length - 1;
+  if (ui.practiceInlineNext) {
+    ui.practiceInlineNext.hidden = !hasNext;
+  }
 
-  setStage({ actors: item.celebrationActors, props: item.celebrationProps });
+  setStage(item.answerStage, false);
   audio.chimeCelebrate();
-  confetti.spawn([0, 3.8, -3.2], { count: allDone ? 48 : 30, speed: [1.1, 2.1], upBoost: 1.15 });
   for (const entry of activeStage) {
-    if (entry.kind === 'block') triggerBlockHop(entry, 0.42);
+    if (entry.kind === 'block') triggerBlockHop(entry, 0.32);
   }
-  audio.speak(item.celebrationText);
+  audio.speak(loc(item.solvedSpeak));
+
+  if (hasNext) {
+    const solvedIdx = state.practiceIndex;
+    state.autoNextTimer = setTimeout(() => {
+      state.autoNextTimer = null;
+      if (state.mode === 'practice' && state.practiceSub === 'quiz' && state.practiceIndex === solvedIdx) {
+        renderPracticeItem(solvedIdx + 1, { speak: true, immediate: true });
+      }
+    }, 2100);
+  }
 }
 
-// ---- 10. Play 1-10 Math Lab & Meet 1-10 ----
-function clampPlayEquation() {
-  if (state.playOp === '+') {
-    if (state.playA > 5) state.playA = 5;
-    if (state.playB > 5) state.playB = 5;
-    if (state.playA + state.playB > 10) state.playB = Math.max(1, 10 - state.playA);
+// ---- 9c. Custom Add & Subtract inside Practice ----
+function clampCustomEquation() {
+  if (state.customOp === '+') {
+    if (state.customA > 9) state.customA = 9;
+    if (state.customB > 9) state.customB = 9;
+    if (state.customA + state.customB > 10) state.customB = Math.max(1, 10 - state.customA);
   } else {
-    if (state.playA < 2) state.playA = 2;
-    if (state.playB >= state.playA) state.playB = Math.max(1, state.playA - 1);
+    if (state.customA < 2) state.customA = 2;
+    if (state.customB >= state.customA) state.customB = Math.max(1, state.customA - 1);
   }
 }
 
-function renderPlayMath({ speak = true } = {}) {
-  clampPlayEquation();
-  state.playSolved = false;
-  const ans = state.playOp === '+' ? state.playA + state.playB : state.playA - state.playB;
-  const opGlyph = state.playOp === '+' ? '+' : '−';
+function renderCustomMath({ speak = true, immediate = true } = {}) {
+  clearAutoNext();
+  clampCustomEquation();
+  state.customSolved = false;
+  const ans = state.customOp === '+' ? state.customA + state.customB : state.customA - state.customB;
+  const opGlyph = state.customOp === '+' ? '+' : '−';
 
-  ui.playAVal.textContent = String(state.playA);
-  ui.playBVal.textContent = String(state.playB);
-  ui.playOpBtn.textContent = opGlyph;
-  ui.playEqText.textContent = `${state.playA} ${opGlyph} ${state.playB} = ?`;
-  ui.playFeedback.textContent = 'Pick a number card to build the answer!';
+  ui.customAVal.textContent = String(state.customA);
+  ui.customBVal.textContent = String(state.customB);
+  ui.customOpBtn.textContent = opGlyph;
+  ui.practiceEq.textContent = `${state.customA} ${opGlyph} ${state.customB} = ?`;
 
-  // Render 3 friendly cut-paper choices
-  ui.playChoices.innerHTML = '';
+  ui.customChoices.innerHTML = '';
   makeChoices(ans).forEach((num) => {
     const spec = BLOCK_SPECS[num];
     const col = num === 10 ? '#cc4b37' : spec.color;
@@ -1239,199 +1301,123 @@ function renderPlayMath({ speak = true } = {}) {
     btn.innerHTML = `<span class="choice-num" style="color:${col}">${num}</span>${renderDotsHtml(num, col)}`;
     btn.addEventListener('click', () => {
       if (num === ans) {
-        state.playSolved = true;
+        state.customSolved = true;
         btn.classList.add('correct');
-        ui.playEqText.textContent = `${state.playA} ${opGlyph} ${state.playB} = ${ans}`;
-        const wordOp = state.playOp === '+' ? 'plus' : 'minus';
-        const msg = `Yes! ${NUMBER_WORDS[state.playA]} ${wordOp} ${NUMBER_WORDS[state.playB]} equals ${NUMBER_WORDS[ans]}!`;
-        ui.playFeedback.textContent = msg;
-        setStage({ actors: [{ n: ans, x: 0, z: -3.5, scale: ans === 7 ? 0.82 : 1 }], props: [] });
+        ui.practiceEq.textContent = `${state.customA} ${opGlyph} ${state.customB} = ${ans}`;
+        setStage({ actors: [{ n: ans, x: 0, z: -3.5, scale: blockScale(ans) }], props: [] }, false);
         audio.chimeCelebrate();
-        confetti.spawn([0, 4.2, -3.5], { count: 32, speed: [1.1, 2.1], upBoost: 1.15 });
-        audio.speak(msg);
+        for (const entry of activeStage) {
+          if (entry.kind === 'block') triggerBlockHop(entry, 0.32);
+        }
+        audio.speak(t().playCorrect(state.customA, state.customOp, state.customB, ans));
       } else {
         audio.chimeNudge();
         btn.classList.remove('nudge'); void btn.offsetWidth; btn.classList.add('nudge');
-        ui.playFeedback.textContent = 'Try another card, or tap the blocks to count!';
-        audio.speak('Try another card! You can tap the blocks to count.');
+        audio.speak(t().playTryAgainSpeak);
       }
     });
-    ui.playChoices.appendChild(btn);
+    ui.customChoices.appendChild(btn);
   });
 
-  // Position left & right blocks nicely spaced around the operator
-  const leftW = BLOCK_SPECS[state.playA].cols * 1.4;
-  const rightW = BLOCK_SPECS[state.playB].cols * 1.4;
+  const leftW = BLOCK_SPECS[state.customA].cols * 1.4;
+  const rightW = BLOCK_SPECS[state.customB].cols * 1.4;
   setStage({
     actors: [
-      { n: state.playA, x: -(2.6 + leftW * 0.65), z: -3.4, scale: state.playA === 7 ? 0.82 : 1 },
-      { n: state.playB, x: 2.6 + rightW * 0.65, z: -3.4, scale: state.playB === 7 ? 0.82 : 1 },
+      { n: state.customA, x: -(2.5 + leftW * 0.68), z: -3.4, scale: blockScale(state.customA) },
+      { n: state.customB, x: 2.5 + rightW * 0.68, z: -3.4, scale: blockScale(state.customB) },
     ],
-    operator: { sym: state.playOp, x: 0, z: -3.2 },
-  });
+    operator: { sym: state.customOp, x: 0, z: -3.2 },
+    props: [],
+  }, immediate);
 
-  if (speak) {
-    const wordOp = state.playOp === '+' ? 'plus' : 'minus';
-    audio.speak(`What is ${NUMBER_WORDS[state.playA]} ${wordOp} ${NUMBER_WORDS[state.playB]}?`);
-  }
+  if (speak) audio.speak(t().playAsk(state.customA, state.customOp, state.customB));
 }
 
-function renderPlayMeet(n, { speak = true } = {}) {
-  state.meetN = n;
-  const spec = BLOCK_SPECS[n];
-  ui.meetStrip.querySelectorAll('.num-chip').forEach((el) => {
-    el.classList.toggle('active', Number(el.dataset.n) === n);
-  });
-  ui.playEqText.textContent = `${n} · ${NUMBER_WORDS[n]}`;
-  ui.meetFeedback.textContent = `${NUMBER_WORDS[n]}! ${n} paper block${n > 1 ? 's' : ''}. Tap ${NUMBER_WORDS[n]} on the meadow to count!`;
-  const sc = n === 7 ? 0.82 : 1;
-  setStage({
-    actors: [{ n, x: 0, z: -3.6, scale: sc }],
-    props: [{ kind: 'apple', x: 4.8, z: -2.5, scale: 0.85 }],
-  });
-  if (speak) {
-    audio.chimeCount(n);
-    audio.speak(`Meet ${NUMBER_WORDS[n]}! ${countOutLoudText(n)}`);
-  }
+function switchPracticeSub(sub) {
+  clearAutoNext();
+  state.practiceSub = sub;
+  ui.practiceTabQuiz.classList.toggle('active', sub === 'quiz');
+  ui.practiceTabCustom.classList.toggle('active', sub === 'custom');
+  ui.practiceQuizBox.hidden = sub !== 'quiz';
+  ui.practiceCustomBox.hidden = sub !== 'custom';
+  if (sub === 'quiz') renderPracticeItem(state.practiceIndex, { speak: true, immediate: true });
+  else renderCustomMath({ speak: true, immediate: true });
 }
 
 function switchMode(mode) {
+  clearAutoNext();
   state.mode = mode;
   audio.cancelSpeech();
-  ui.modeWatchBtn.classList.toggle('active', mode === 'watch');
+  ui.modeMeetBtn.classList.toggle('active', mode === 'meet');
   ui.modePracticeBtn.classList.toggle('active', mode === 'practice');
-  ui.modePlayBtn.classList.toggle('active', mode === 'play');
-  ui.watchPanel.hidden = mode !== 'watch';
+  ui.meetPanel.hidden = mode !== 'meet';
   ui.practicePanel.hidden = mode !== 'practice';
-  ui.playPanel.hidden = mode !== 'play';
 
-  if (mode === 'watch') {
-    startWatchScene(state.watchFinished ? 0 : state.watchScene, { autoplay: true, speak: true });
+  if (mode === 'meet') {
+    renderMeet(state.meetN, { speak: true, immediate: true });
   } else {
-    state.watchPlaying = false;
-    if (mode === 'practice') {
-      renderPracticeItem(state.practiceIndex, { speak: true });
-    } else {
-      switchPlaySub(state.playSub);
-    }
+    switchPracticeSub(state.practiceSub);
   }
 }
 
-function switchPlaySub(sub) {
-  state.playSub = sub;
-  ui.playTabMath.classList.toggle('active', sub === 'math');
-  ui.playTabMeet.classList.toggle('active', sub === 'meet');
-  ui.playMathBox.hidden = sub !== 'math';
-  ui.playMeetBox.hidden = sub !== 'meet';
-  if (sub === 'math') renderPlayMath({ speak: false });
-  else renderPlayMeet(state.meetN, { speak: true });
-}
-
-// Build Meet 1-10 number chips
-if (ui.meetStrip) {
-  for (let n = 1; n <= 10; n++) {
-    const spec = BLOCK_SPECS[n];
-    const btn = document.createElement('button');
-    btn.className = 'num-chip';
-    btn.dataset.n = String(n);
-    btn.textContent = String(n);
-    btn.style.setProperty('--chip-col', n === 10 ? '#cc4b37' : spec.color);
-    btn.addEventListener('click', () => renderPlayMeet(n, { speak: true }));
-    ui.meetStrip.appendChild(btn);
-  }
-}
-
-// Hook up buttons
-ui.modeWatchBtn?.addEventListener('click', () => switchMode('watch'));
-ui.modePracticeBtn?.addEventListener('click', () => switchMode('practice'));
-ui.modePlayBtn?.addEventListener('click', () => switchMode('play'));
-ui.playTabMath?.addEventListener('click', () => switchPlaySub('math'));
-ui.playTabMeet?.addEventListener('click', () => switchPlaySub('meet'));
-
-// Watch Story buttons
-ui.watchBtnPlay?.addEventListener('click', () => {
-  if (state.watchFinished) {
-    startWatchScene(0, { autoplay: true, speak: true });
-  } else {
-    state.watchPlaying = !state.watchPlaying;
-    updateWatchControls();
-    if (state.watchPlaying) {
-      const b = WATCH_SCENES[state.watchScene].beats[state.watchBeat];
-      if (b.speak) audio.speak(b.speak);
-    } else {
-      audio.cancelSpeech();
-    }
-  }
-});
-ui.watchBtnReplay?.addEventListener('click', () => startWatchScene(state.watchScene, { autoplay: true, speak: true }));
-ui.watchBtnPrev?.addEventListener('click', () => startWatchScene(state.watchScene - 1, { autoplay: true, speak: true }));
-ui.watchBtnNext?.addEventListener('click', () => startWatchScene(state.watchScene + 1, { autoplay: true, speak: true }));
-ui.watchBtnPractice?.addEventListener('click', () => {
-  state.practiceIndex = 0;
-  switchMode('practice');
-});
-
-// Practice buttons
-ui.practiceBtnPrev?.addEventListener('click', () => renderPracticeItem(state.practiceIndex - 1));
-ui.practiceBtnNext?.addEventListener('click', () => renderPracticeItem(state.practiceIndex + 1));
-
-ui.btnRead?.addEventListener('click', () => {
-  if (state.mode === 'watch') {
-    const b = WATCH_SCENES[state.watchScene].beats[state.watchBeat];
-    audio.speak(b.speak || b.text);
-  } else if (state.mode === 'practice') {
-    const item = PRACTICE_ITEMS[state.practiceIndex];
-    audio.speak(state.practiceSolved ? item.celebrationText : item.speakText);
-  } else if (state.playSub === 'math') {
-    const wordOp = state.playOp === '+' ? 'plus' : 'minus';
-    audio.speak(`What is ${NUMBER_WORDS[state.playA]} ${wordOp} ${NUMBER_WORDS[state.playB]}?`);
-  } else {
-    audio.speak(countOutLoudText(state.meetN));
-  }
-});
-ui.btnMute?.addEventListener('click', () => {
-  audio.setMuted(!audio.muted);
-  if (!audio.muted) audio.unlock();
-  syncSoundHint();
-  ui.btnMute.textContent = audio.muted ? 'Sound Off' : 'Sound On';
-});
+// Hook up top dock buttons
 ui.btnFold?.addEventListener('click', () => {
   foldMeadow(!bookOpen);
-  ui.btnFold.textContent = bookOpen ? 'Fold Book' : 'Open Book';
+  applyStaticCopy();
+});
+ui.modeMeetBtn?.addEventListener('click', () => switchMode('meet'));
+ui.modePracticeBtn?.addEventListener('click', () => switchMode('practice'));
+ui.btnMute?.addEventListener('click', () => {
+  audio.setMuted(!audio.muted);
+  if (!audio.muted) audio.unlock({ playPending: false });
+  applyStaticCopy();
 });
 
-document.getElementById('play-a-dec')?.addEventListener('click', () => {
-  state.playA = Math.max(state.playOp === '-' ? 2 : 1, state.playA - 1);
-  renderPlayMath({ speak: false });
+// Meet 1-10 arrows
+ui.meetBtnPrev?.addEventListener('click', () => renderMeet(state.meetN - 1, { speak: true, immediate: true }));
+ui.meetBtnNext?.addEventListener('click', () => renderMeet(state.meetN + 1, { speak: true, immediate: true }));
+
+// Practice sub-tabs & controls
+ui.practiceTabQuiz?.addEventListener('click', () => switchPracticeSub('quiz'));
+ui.practiceTabCustom?.addEventListener('click', () => switchPracticeSub('custom'));
+ui.practiceBtnPrev?.addEventListener('click', () => renderPracticeItem(state.practiceIndex - 1, { speak: true, immediate: true }));
+ui.practiceBtnNext?.addEventListener('click', () => renderPracticeItem(state.practiceIndex + 1, { speak: true, immediate: true }));
+ui.practiceInlineNext?.addEventListener('click', () => renderPracticeItem(state.practiceIndex + 1, { speak: true, immediate: true }));
+
+// Custom Add & Subtract steppers inside Practice
+document.getElementById('custom-a-dec')?.addEventListener('click', () => {
+  state.customA = Math.max(state.customOp === '-' ? 2 : 1, state.customA - 1);
+  renderCustomMath({ speak: false });
 });
-document.getElementById('play-a-inc')?.addEventListener('click', () => {
-  state.playA = Math.min(state.playOp === '-' ? 10 : 5, state.playA + 1);
-  renderPlayMath({ speak: false });
+document.getElementById('custom-a-inc')?.addEventListener('click', () => {
+  state.customA = Math.min(state.customOp === '-' ? 10 : 9, state.customA + 1);
+  renderCustomMath({ speak: false });
 });
-document.getElementById('play-b-dec')?.addEventListener('click', () => {
-  state.playB = Math.max(1, state.playB - 1);
-  renderPlayMath({ speak: false });
+document.getElementById('custom-b-dec')?.addEventListener('click', () => {
+  state.customB = Math.max(1, state.customB - 1);
+  renderCustomMath({ speak: false });
 });
-document.getElementById('play-b-inc')?.addEventListener('click', () => {
-  const maxB = state.playOp === '-' ? Math.max(1, state.playA - 1) : Math.min(5, 10 - state.playA);
-  state.playB = Math.min(maxB, state.playB + 1);
-  renderPlayMath({ speak: false });
+document.getElementById('custom-b-inc')?.addEventListener('click', () => {
+  const maxB = state.customOp === '-' ? Math.max(1, state.customA - 1) : Math.max(1, 10 - state.customA);
+  state.customB = Math.min(maxB, state.customB + 1);
+  renderCustomMath({ speak: false });
 });
-ui.playOpBtn?.addEventListener('click', () => {
-  state.playOp = state.playOp === '+' ? '-' : '+';
-  if (state.playOp === '-' && state.playA < 3) { state.playA = 5; state.playB = 2; }
-  renderPlayMath({ speak: false });
+ui.customOpBtn?.addEventListener('click', () => {
+  state.customOp = state.customOp === '+' ? '-' : '+';
+  if (state.customOp === '-' && state.customA < 3) { state.customA = 5; state.customB = 2; }
+  renderCustomMath({ speak: false });
 });
 
 // Expose debug & capture helpers cleanly
 window.__storybook = {
-  watchScene: (i) => { switchMode('watch'); startWatchScene(i, { autoplay: true, speak: false, immediate: true }); },
-  goPractice: (i = 0) => { state.practiceIndex = i; switchMode('practice'); },
-  solvePractice: () => solvePracticeItem(PRACTICE_ITEMS[state.practiceIndex].answer),
-  openPlay: (a, op, b) => {
-    state.playA = a; state.playOp = op; state.playB = b;
-    switchMode('play'); switchPlaySub('math');
+  setLang: (lang) => setLang(lang, { speakNow: false }),
+  meetNumber: (n) => { switchMode('meet'); renderMeet(n, { speak: false, immediate: true }); },
+  goPractice: (idx = 0) => { state.practiceIndex = idx; state.practiceSub = 'quiz'; switchMode('practice'); },
+  openCustomMath: (a, op, b) => {
+    state.customA = a; state.customOp = op; state.customB = b;
+    state.practiceSub = 'custom';
+    switchMode('practice');
   },
-  meetNumber: (n) => { switchMode('play'); switchPlaySub('meet'); renderPlayMeet(n, { speak: false }); },
-  foldBook: (open) => foldMeadow(open),
+  solvePractice: () => solvePracticeItem(ALL_LESSONS[state.practiceIndex].answer),
+  foldBook: (open) => { foldMeadow(open); applyStaticCopy(); },
 };

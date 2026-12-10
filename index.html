@@ -3,33 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Number Meadow — Pop-Up Counting Storybook</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>Number Meadow — 1–10 Pop-Up Storybook</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --ink: #4a2f1d;
-    --ink-soft: rgba(74, 47, 29, 0.78);
-    --page: #efe1c4;
-    --page-hi: #f5ebd5;
-    --core: #fbf5e6;
-    --accent: #b84d35;
-    --accent-green: #4f7b44;
-    --gold: #d99b2a;
-    --edge: #d3bd95;
-    --cut: inset 1px 1px 0 rgba(251, 245, 230, 0.78), 0 0 0 1px rgba(74, 47, 29, 0.72), 1px 1px 0 1px rgba(74, 47, 29, 0.65);
-    --contact: 2px 3px 2px rgba(74, 47, 29, 0.38);
-    --cast: 8px 12px 20px rgba(74, 47, 29, 0.22);
-    --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .65' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .14 .35 0 0 0 -.14'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+    --ink: #3c2516;
+    --ink-soft: rgba(60, 37, 22, 0.74);
+    --page: rgba(246, 236, 215, 0.92);
+    --core: #fbf6ea;
+    --accent: #bc4b34;
+    --accent-green: #467841;
+    --gold: #cf8f24;
+
+    --island-bg: rgba(26, 19, 14, 0.88);
+    --island-surface: rgba(255, 248, 234, 0.12);
+    --island-surface-hover: rgba(255, 248, 234, 0.22);
+    --island-ink: #faf3e5;
+    --island-ink-dim: rgba(250, 243, 229, 0.76);
+    --island-border: rgba(255, 244, 220, 0.18);
+
+    --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Georgia, serif;
+    --font-serif: Georgia, "Songti SC", "PingFang SC", serif;
   }
 
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0;
+    width: 100%;
     height: 100%;
+    height: 100dvh;
     overflow: hidden;
     background: #d8cfa8;
     color: var(--ink);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-ui);
     user-select: none;
   }
   canvas {
@@ -48,521 +56,587 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 14px 18px 16px;
+    align-items: center;
+    padding: calc(10px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));
     z-index: 10;
   }
 
-  /* ---- Top ribbon: floating cut-paper tabs ---- */
-  .top-bar {
+  /* ---- Top Dynamic Island Bar: Left Lang | Center Pill (Fold/Open Book, Meet 1-10, Practice) | Right Speaker ---- */
+  .top-dock {
+    width: 100%;
+    max-width: 540px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .tab-group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    pointer-events: auto;
-  }
-
-  /* ---- Tactile cut-paper buttons (paper-ui.md section 6) ---- */
-  .btn {
-    font: 700 13px/1 Georgia, 'Times New Roman', serif;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink);
-    background: var(--paper), var(--page);
-    border: 0;
-    border-radius: 3px 5px 4px 5px;
-    padding: 9px 14px;
-    cursor: pointer;
-    box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), 4px 7px 12px rgba(74, 47, 29, 0.18);
-    transition: transform 0.08s, box-shadow 0.08s;
-  }
-  .btn:hover:not(:disabled) { transform: translateY(-1px); }
-  .btn:active:not(:disabled) {
-    transform: translate(1px, 2px);
-    box-shadow: var(--cut), 0 0 0 var(--edge), 1px 1px 1px rgba(74, 47, 29, 0.42);
-  }
-  .btn:focus-visible { outline: 2px dashed var(--ink); outline-offset: 3px; }
-  .btn:disabled { opacity: 0.44; box-shadow: 0 0 0 1px rgba(74, 47, 29, 0.35); cursor: default; transform: none; }
-  .btn.active, .btn.primary {
-    background: var(--paper), var(--accent);
-    color: var(--core);
-  }
-  .btn.highlight {
-    background: var(--paper), var(--accent-green);
-    color: var(--core);
-  }
-  .sound-hint {
-    align-self: center;
-    pointer-events: auto;
-    margin-top: 8px;
-    padding: 7px 14px;
-    border-radius: 999px;
-    font-size: 12px;
-    letter-spacing: 0.05em;
-    background: var(--paper), var(--gold);
-    color: var(--core);
-  }
-  .sound-hint[hidden] { display: none; }
-
-  /* ---- Bottom Storybook Sheet ---- */
-  .book-card {
-    pointer-events: auto;
-    width: min(820px, 100%);
-    margin: 0 auto;
-    background: var(--paper), var(--page);
-    border-radius: 4px 6px 5px 7px;
-    box-shadow: var(--cut), 2px 3px 0 var(--edge), var(--contact), var(--cast);
-    padding: 10px 16px 10px;
-    position: relative;
-  }
-  .book-card::before {
-    content: '';
-    position: absolute;
-    inset: 5px;
-    border: 1px solid rgba(74, 47, 29, 0.24);
-    border-radius: 3px;
+    gap: 6px;
     pointer-events: none;
   }
 
-  .story-head {
+  .corner-pill {
+    pointer-events: auto;
+    flex: none;
+    height: 38px;
+    min-width: 38px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--island-border);
+    background: var(--island-bg);
+    color: var(--island-ink);
+    font: 700 12px/1 var(--font-ui);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(24, 15, 8, 0.24), inset 0 1px 0 rgba(255, 248, 232, 0.12);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    transition: transform 0.12s ease, background-color 0.16s ease;
+  }
+  .corner-pill:hover { background: rgba(42, 31, 23, 0.94); }
+  .corner-pill:active { transform: scale(0.94); }
+  .corner-pill.speaker {
+    width: 38px;
+    padding: 0;
+    position: relative;
+  }
+  .corner-pill.speaker #icon-sound-on { display: block; }
+  .corner-pill.speaker #icon-sound-off { display: none; }
+  .corner-pill.speaker.is-muted {
+    background: rgba(154, 48, 34, 0.9);
+    color: #ffe3dd;
+  }
+  .corner-pill.speaker.is-muted #icon-sound-on { display: none; }
+  .corner-pill.speaker.is-muted #icon-sound-off { display: block; }
+
+  .dynamic-island {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: var(--island-bg);
+    color: var(--island-ink);
+    border: 1px solid var(--island-border);
+    border-radius: 999px;
+    padding: 4px;
+    box-shadow: 0 10px 28px rgba(24, 15, 8, 0.28), inset 0 1px 0 rgba(255, 248, 232, 0.12);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    max-width: calc(100% - 88px);
+  }
+
+  .island-btn {
+    border: 0;
+    background: transparent;
+    color: var(--island-ink-dim);
+    font: 600 12.5px/1 var(--font-ui);
+    padding: 8px 11px;
+    min-height: 30px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+  }
+  .island-btn:hover { color: var(--island-ink); background: var(--island-surface); }
+  .island-btn:active { transform: scale(0.96); }
+  .island-btn.active {
+    background: var(--core);
+    color: var(--ink);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+  .island-btn.is-open-cta {
+    background: var(--gold);
+    color: #fffdf8;
+  }
+
+  /* ---- Bottom Area: Floating Animated Finger "Tap to Read" + Minimal Bottom Card ---- */
+  .bottom-stack {
+    width: min(500px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .tap-read-pill {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px 7px 11px;
+    min-height: 36px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 246, 224, 0.72);
+    background: rgba(251, 246, 234, 0.92);
+    color: var(--ink);
+    font: 700 13px/1 var(--font-ui);
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(45, 26, 12, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform 0.12s ease, background-color 0.16s ease;
+  }
+  .tap-read-pill:hover { background: #fffaf0; }
+  .tap-read-pill:active { transform: scale(0.95); }
+  .tap-read-pill.needs-unlock {
+    background: rgba(207, 143, 36, 0.95);
+    border-color: rgba(255, 242, 206, 0.65);
+    color: #fffdf8;
+  }
+
+  .finger-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    animation: fingerTap 1.35s ease-in-out infinite;
+    transform-origin: 50% 80%;
+  }
+  @keyframes fingerTap {
+    0%, 100% { transform: translateY(0) scale(1); }
+    40% { transform: translateY(-3px) scale(1.06); }
+    58% { transform: translateY(2px) scale(0.94); }
+    72% { transform: translateY(-1px) scale(1.02); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .finger-icon { animation: none; }
+  }
+
+  /* ---- Slim Floating Bottom Card ---- */
+  .book-card {
+    pointer-events: auto;
+    width: 100%;
+    background: var(--page);
+    border: 1px solid rgba(255, 249, 236, 0.75);
+    border-radius: 22px;
+    padding: 10px 12px;
+    box-shadow: 0 12px 32px rgba(45, 26, 12, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  /* 1-10 Number Category Bar */
+  .cat-strip {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .cat-strip.spaced { margin-bottom: 9px; }
+
+  .cat-num {
+    position: relative;
+    border: 1.5px solid rgba(60, 37, 22, 0.14);
+    background: var(--core);
+    color: var(--chip-col, var(--ink));
+    font: 700 14px/1 var(--font-serif);
+    height: 34px;
+    padding: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .cat-num:active { transform: scale(0.94); }
+  .cat-num.active {
+    background: var(--chip-col, var(--accent));
+    color: #fffdf8;
+    border-color: transparent;
+    box-shadow: 0 2px 8px rgba(45, 26, 12, 0.22);
+  }
+  .cat-num.done::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent-green);
+  }
+  .cat-num.active.done::after { background: #d8f8d6; }
+
+  /* Meet 1-10 Header Row */
+  .meet-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 4px;
-    flex-wrap: nowrap;
-  }
-  .head-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-  .page-badge {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: var(--ink-soft);
-    white-space: nowrap;
-  }
-  .eq-pill {
-    font-size: 18px;
-    font-weight: 700;
-    font-style: italic;
-    color: var(--accent);
-    background: var(--paper), var(--page-hi);
-    padding: 2px 10px;
-    border-radius: 3px;
-    white-space: nowrap;
-    box-shadow: inset 1px 1px 0 rgba(251, 245, 230, 0.8), 0 0 0 1px rgba(74, 47, 29, 0.45);
+    margin-bottom: 9px;
   }
 
-  /* ---- Watch Story progress track ---- */
-  .progress-track {
-    height: 6px;
-    width: 100%;
-    background: rgba(74, 47, 29, 0.13);
-    border-radius: 3px;
-    overflow: hidden;
-    margin: 8px 0 10px;
-  }
-  .progress-fill {
-    height: 100%;
-    width: 0%;
-    background: var(--accent);
-    transition: width 0.15s linear;
-  }
-
-  /* ---- Practice golden cut-paper stars ---- */
-  .star-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .star-pip {
-    font-size: 18px;
-    line-height: 1;
-    color: rgba(74, 47, 29, 0.22);
-    transition: transform 0.2s, color 0.2s;
-  }
-  .star-pip.earned {
-    color: var(--gold);
-    text-shadow: 0 1px 0 rgba(74, 47, 29, 0.45);
-    transform: scale(1.12);
-  }
-
-  .story-body {
+  /* Compact Equation + Controls Row */
+  .eq-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 18px;
-    flex-wrap: wrap;
+    gap: 8px;
   }
-  .story-copy {
-    flex: 1 1 320px;
-    min-width: 240px;
-  }
-  .page-title {
-    margin: 0 0 4px;
-    font-size: 21px;
-    line-height: 1.2;
-    color: var(--ink);
-  }
-  .page-text {
-    margin: 0;
-    font-size: 17px;
-    line-height: 1.42;
-    color: var(--ink);
-  }
-  .feedback-line {
-    margin: 6px 0 0;
-    min-height: 20px;
-    font-size: 14px;
-    font-style: italic;
-    font-weight: 700;
-    color: var(--accent-green);
-  }
-  .feedback-line:empty { display: none; }
-
-  /* ---- Big tactile Number Choice Cards (numeral + counting dots) ---- */
-  .choices-row {
+  .eq-left {
     display: flex;
     align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .eq-pill {
+    font-family: var(--font-serif);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--core);
+    border: 1px solid rgba(188, 75, 52, 0.22);
+    padding: 3px 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .op-tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: rgba(60, 37, 22, 0.08);
+    color: var(--ink-soft);
+  }
+  .op-tag.is-add { background: rgba(70, 120, 65, 0.14); color: var(--accent-green); }
+  .op-tag.is-sub { background: rgba(188, 75, 52, 0.14); color: var(--accent); }
+
+  .slot-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .slot-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pip {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(60, 37, 22, 0.2);
+    cursor: pointer;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+  }
+  .pip.active { background: var(--accent); transform: scale(1.28); }
+  .pip.solved { background: var(--accent-green); }
+
+  .btn {
+    border: 1px solid rgba(60, 37, 22, 0.15);
+    background: var(--core);
+    color: var(--ink);
+    font: 700 12.5px/1 var(--font-ui);
+    padding: 8px 12px;
+    min-height: 34px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(60, 37, 22, 0.08);
+  }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.36; cursor: default; }
+  .btn.icon-btn {
+    width: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  /* Practice Answer Row (Equal-height Choices + Inline Next Button) */
+  .practice-action-row {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 9px;
+  }
+  .choices-row {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    flex: 1 1 auto;
   }
   .choice-card {
-    min-width: 78px;
-    padding: 8px 12px 9px;
-    border: 0;
-    border-radius: 4px 6px 5px 5px;
-    background: var(--paper), var(--page-hi);
-    cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
-    box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), 4px 6px 10px rgba(74, 47, 29, 0.16);
-    transition: transform 0.08s, box-shadow 0.08s;
+    justify-content: center;
+    gap: 4px;
+    flex: 1 1 0;
+    max-width: 104px;
+    min-width: 64px;
+    min-height: 62px;
+    padding: 6px 8px;
+    border-radius: 15px;
+    border: 1.5px solid rgba(60, 37, 22, 0.16);
+    background: var(--core);
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(60, 37, 22, 0.08);
+    transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
   }
-  .choice-card:hover { transform: translateY(-2px); }
-  .choice-card:active {
-    transform: translate(1px, 2px);
-    box-shadow: var(--cut), 0 0 0 var(--edge), 1px 1px 1px rgba(74, 47, 29, 0.45);
-  }
+  .choice-card:active { transform: scale(0.95); }
   .choice-card.correct {
-    background: var(--paper), #e2ebd0;
-    box-shadow: inset 1px 1px 0 rgba(251, 245, 230, 0.8), 0 0 0 2px var(--accent-green), var(--contact);
+    background: #e3f4e1;
+    border-color: var(--accent-green);
   }
-  .choice-card.nudge { animation: cardNudge 0.34s ease; }
-  @keyframes cardNudge {
+  .choice-card.nudge { animation: nudgeShake 0.32s ease; }
+  @keyframes nudgeShake {
     0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-5px) rotate(-1.5deg); }
-    75% { transform: translateX(5px) rotate(1.5deg); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
   }
   .choice-num {
-    font: 700 28px/1 Georgia, 'Times New Roman', serif;
+    font-family: var(--font-serif);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
   .dot-grid {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    align-content: center;
     gap: 3px;
-    max-width: 56px;
+    max-width: 48px;
+    min-height: 16px;
   }
   .count-dot {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
-    display: inline-block;
-    box-shadow: inset 0 -1px 0 rgba(45, 25, 10, 0.32);
   }
 
-  /* ---- Navigation footer ---- */
-  .story-nav {
-    display: flex;
+  .inline-next-btn {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid rgba(74, 47, 29, 0.18);
-    flex-wrap: wrap;
-  }
-  .nav-group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .page-dots {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .pip {
-    width: 11px;
-    height: 11px;
-    padding: 0;
-    border-radius: 50%;
-    border: 1.5px solid rgba(74, 47, 29, 0.55);
-    background: transparent;
+    justify-content: center;
+    padding: 0 14px;
+    border-radius: 15px;
+    border: 0;
+    background: var(--accent-green);
+    color: #fffdf8;
+    font: 700 13px/1.2 var(--font-ui);
     cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(70, 120, 65, 0.28);
+    flex: none;
   }
-  .pip.active {
+  .inline-next-btn[hidden] { display: none; }
+  .inline-next-btn:active { transform: scale(0.96); }
+
+  /* Practice Sub-tabs (1-10 Quizzes / Add & Subtract) */
+  .sub-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .sub-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(60, 37, 22, 0.08);
+    border-radius: 999px;
+    padding: 2px;
+  }
+  .sub-btn {
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font: 700 12px/1 var(--font-ui);
+    padding: 7px 11px;
+    min-height: 28px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sub-btn.active {
     background: var(--accent);
-    border-color: var(--ink);
-    transform: scale(1.18);
+    color: #fffaf0;
+    box-shadow: 0 1px 4px rgba(188, 75, 52, 0.25);
   }
 
-  /* ---- Play 1-10 Lab ---- */
-  .play-header {
+  /* Custom Add & Subtract inside Practice */
+  .custom-math-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
-  }
-  .play-math-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-  .stepper-bar {
-    display: flex;
-    align-items: center;
+    justify-content: center;
     gap: 8px;
-    flex-wrap: wrap;
+    margin-bottom: 9px;
   }
   .stepper {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: var(--paper), var(--page-hi);
-    padding: 4px 6px;
-    border-radius: 4px;
-    box-shadow: var(--cut);
+    background: var(--core);
+    border: 1px solid rgba(60, 37, 22, 0.16);
+    border-radius: 999px;
+    padding: 2px;
   }
-  .step-btn {
+  .step-btn, .op-toggle {
+    border: 0;
+    background: rgba(60, 37, 22, 0.08);
+    color: var(--ink);
     width: 30px;
     height: 30px;
-    border: 0;
-    border-radius: 3px;
-    background: var(--paper), var(--page);
-    color: var(--ink);
-    font: 700 18px/1 Georgia, serif;
+    border-radius: 50%;
+    font: 700 16px/1 var(--font-ui);
     cursor: pointer;
-    box-shadow: 0 0 0 1px rgba(74, 47, 29, 0.45);
-  }
-  .step-btn:active { transform: translateY(1px); }
-  .step-val {
-    min-width: 30px;
-    text-align: center;
-    font: 700 22px/1 Georgia, serif;
-  }
-  .op-toggle {
-    width: 42px;
-    height: 40px;
-    border: 0;
-    border-radius: 4px;
-    background: var(--paper), var(--accent-green);
-    color: var(--core);
-    font: 700 24px/1 Georgia, serif;
-    cursor: pointer;
-    box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact);
-  }
-  .op-toggle:active { transform: translate(1px, 2px); }
-
-  .meet-strip {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    flex-wrap: wrap;
-    margin-bottom: 6px;
   }
-  .num-chip {
-    width: 48px;
-    height: 48px;
-    border: 0;
-    border-radius: 4px 6px 5px 5px;
-    background: var(--paper), var(--page-hi);
-    color: var(--chip-col, var(--ink));
-    font: 700 22px/1 Georgia, serif;
-    cursor: pointer;
-    box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact);
-    transition: transform 0.08s;
+  .op-toggle {
+    background: var(--accent);
+    color: #fffaf0;
+    width: 34px;
+    height: 34px;
   }
-  .num-chip:hover { transform: translateY(-2px); }
-  .num-chip.active {
-    background: var(--paper), var(--chip-col, var(--accent));
-    color: var(--core);
+  .step-val {
+    min-width: 22px;
+    text-align: center;
+    font: 700 16px/1 var(--font-serif);
+    font-variant-numeric: tabular-nums;
   }
 
-  @media (max-width: 680px) {
-    #ui-shell {
-      padding: calc(6px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom));
-    }
-    .top-bar { gap: 5px; }
-    .top-bar .tab-group {
-      width: 100%;
-      gap: 5px;
-    }
-    .top-bar .btn {
-      flex: 1 1 0;
-      padding: 6px 5px;
-      font-size: 10.5px;
-      letter-spacing: 0.04em;
-      white-space: nowrap;
-      text-align: center;
-    }
-    .book-card { padding: 8px 10px 8px; }
-    .story-head { margin-bottom: 3px; gap: 6px; }
-    .head-left { gap: 6px; flex-wrap: nowrap; }
-    .page-badge { font-size: 10px; letter-spacing: 0.06em; }
-    .star-pip { font-size: 14px; }
-    .star-row { gap: 2px; }
-    .eq-pill { font-size: 14px; padding: 1px 7px; }
-    .story-body { gap: 7px; }
-    .story-copy { flex: 1 1 100%; min-width: 0; }
-    .page-title { font-size: 16px; margin-bottom: 2px; }
-    .page-text { font-size: 13.5px; line-height: 1.3; }
-    .feedback-line { margin-top: 3px; font-size: 12.5px; min-height: 16px; }
-    .nav-group { width: 100%; gap: 6px; }
-    .nav-group .btn {
-      flex: 1 1 0;
-      padding: 6px 5px;
-      font-size: 10.5px;
-      letter-spacing: 0.04em;
-      white-space: nowrap;
-      text-align: center;
-    }
-    .choices-row { width: 100%; justify-content: center; gap: 8px; }
-    .choice-card { min-width: 68px; padding: 5px 8px 6px; gap: 3px; }
-    .choice-num { font-size: 21px; }
-    .count-dot { width: 7px; height: 7px; }
-    .story-nav { margin-top: 6px; padding-top: 5px; gap: 6px; }
-    .story-nav .btn { padding: 6px 10px; font-size: 10.5px; white-space: nowrap; }
-    .pip { width: 9px; height: 9px; }
-    .progress-track { margin: 5px 0 4px; height: 5px; }
-    .num-chip { width: 38px; height: 38px; font-size: 17px; }
+  @media (max-width: 420px) {
+    .corner-pill { height: 36px; min-width: 36px; padding: 0 8px; font-size: 11.5px; }
+    .corner-pill.speaker { width: 36px; }
+    .dynamic-island { padding: 3px; gap: 2px; max-width: calc(100% - 82px); }
+    .island-btn { font-size: 11.5px; padding: 7px 8px; min-height: 28px; }
+    .book-card { border-radius: 20px; padding: 9px 10px; }
+    .cat-num { height: 32px; font-size: 13px; border-radius: 9px; }
+    .eq-pill { font-size: 18px; padding: 2px 10px; }
+    .choice-card { min-height: 60px; min-width: 56px; padding: 5px 6px; }
+    .choice-num { font-size: 20px; }
   }
 </style>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./papercraft/" } }</script>
+<script type="importmap">{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "papercraft/": "./papercraft/",
+    "papercraft/lib/paperkit-2d.js": "./papercraft/lib/paperkit-2d.js?v=20261210-7",
+    "papercraft/lib/paperkit-3d.js": "./papercraft/lib/paperkit-3d.js?v=20261210-7",
+    "papercraft/lib/paper-sound.js": "./papercraft/lib/paper-sound.js?v=20261210-7",
+    "papercraft/lib/paper-music.js": "./papercraft/lib/paper-music.js?v=20261210-7"
+  }
+}</script>
 </head>
 <body>
 
 <div id="ui-shell">
-  <header class="top-bar">
-    <div class="tab-group">
-      <button id="btn-mode-watch" class="btn active" type="button">Watch Story</button>
-      <button id="btn-mode-practice" class="btn" type="button">Practice</button>
-      <button id="btn-mode-play" class="btn" type="button">Play 1–10</button>
-    </div>
-    <div class="tab-group">
-      <button id="btn-read" class="btn" type="button">Read</button>
-      <button id="btn-mute" class="btn" type="button">Sound On</button>
-      <button id="btn-fold" class="btn" type="button">Fold Book</button>
-    </div>
-  </header>
-  <button id="btn-sound-hint" class="btn sound-hint" type="button" hidden>Tap for Sound</button>
+  <!-- Top Dock: Left Lang | Center Dynamic Island (Fold/Open Book, Meet 1-10, Practice) | Right Speaker -->
+  <div class="top-dock">
+    <button id="btn-lang" class="corner-pill" type="button" aria-label="Switch to Chinese">中文</button>
 
-  <main class="book-card">
-    <!-- Phase 1: Watch Story Animation -->
-    <section id="watch-panel">
-      <div class="story-head">
-        <span id="watch-badge" class="page-badge">Scene 1 of 8 · Meet One</span>
-        <span id="watch-eq" class="eq-pill">1</span>
-      </div>
-      <div class="story-body">
-        <div class="story-copy">
-          <h1 id="watch-title" class="page-title">Hello, One!</h1>
-          <p id="watch-text" class="page-text">One little red block wakes up on the sunny picnic mat.</p>
-        </div>
-        <div class="nav-group">
-          <button id="watch-btn-play" class="btn primary" type="button">Pause</button>
-          <button id="watch-btn-replay" class="btn" type="button">Replay</button>
-          <button id="watch-btn-practice" class="btn" type="button">Start Practice</button>
-        </div>
-      </div>
-      <div class="progress-track"><div id="watch-progress-bar" class="progress-fill"></div></div>
-      <nav class="story-nav" aria-label="Story animation scenes">
-        <button id="watch-btn-prev" class="btn" type="button">Back</button>
-        <div id="watch-dots" class="page-dots"></div>
-        <button id="watch-btn-next" class="btn" type="button">Next</button>
-      </nav>
-    </section>
+    <header id="dynamic-island" class="dynamic-island" role="navigation" aria-label="Main controls">
+      <button id="btn-fold" class="island-btn" type="button">Fold Book</button>
+      <button id="btn-mode-meet" class="island-btn active" type="button">Meet 1–10</button>
+      <button id="btn-mode-practice" class="island-btn" type="button">Practice</button>
+    </header>
 
-    <!-- Phase 2: Interactive Math Practice with 7 Star Rewards -->
-    <section id="practice-panel" hidden>
-      <div class="story-head">
-        <div class="head-left">
-          <span id="practice-badge" class="page-badge">Practice 1 of 7 · Recognize</span>
-          <div id="practice-stars" class="star-row" aria-label="Earned stars"></div>
-        </div>
-        <span id="practice-eq" class="eq-pill">?</span>
-      </div>
-      <div class="story-body">
-        <div class="story-copy">
-          <h1 id="practice-title" class="page-title">Find Number One!</h1>
-          <p id="practice-text" class="page-text">Tap the block on the mat or pick the card for One!</p>
-          <p id="practice-feedback" class="feedback-line"></p>
-        </div>
-        <div id="practice-choices" class="choices-row"></div>
-      </div>
-      <nav class="story-nav" aria-label="Practice questions">
-        <button id="practice-btn-prev" class="btn" type="button">Back</button>
-        <div id="practice-dots" class="page-dots"></div>
-        <button id="practice-btn-next" class="btn" type="button">Next</button>
-      </nav>
-    </section>
+    <button id="btn-mute" class="corner-pill speaker" type="button" aria-label="Toggle sound" aria-pressed="false">
+      <!-- Speaker ON icon -->
+      <svg id="icon-sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+        <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+        <path d="M18.8 5.8a9 9 0 0 1 0 12.4"/>
+      </svg>
+      <!-- Speaker OFF icon -->
+      <svg id="icon-sound-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+        <line x1="22" y1="9" x2="16" y2="15"/>
+        <line x1="16" y1="9" x2="22" y2="15"/>
+      </svg>
+    </button>
+  </div>
 
-    <!-- Phase 3: Free Play 1-10 Lab -->
-    <section id="play-panel" hidden>
-      <div class="play-header">
-        <div class="tab-group">
-          <button id="play-tab-math" class="btn active" type="button">Add &amp; Subtract</button>
-          <button id="play-tab-meet" class="btn" type="button">Meet 1–10</button>
-        </div>
-        <span id="play-eq-text" class="eq-pill">3 + 2 = ?</span>
-      </div>
+  <!-- Bottom Floating Stack: Animated Finger "Tap to Read" + Slim Card -->
+  <div class="bottom-stack">
+    <button id="btn-tap-read" class="tap-read-pill" type="button">
+      <span class="finger-icon" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 11V4.5a1.5 1.5 0 0 0-3 0V13"/>
+          <path d="M9 11.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 6 6h2a5 5 0 0 0 5-5v-4.5a1.5 1.5 0 0 0-3 0V11"/>
+          <path d="M15 10.5a1.5 1.5 0 0 0-3 0V11"/>
+        </svg>
+      </span>
+      <span id="tap-read-label">Tap to Read</span>
+    </button>
 
-      <div id="play-math-box">
-        <div class="play-math-row">
-          <div class="stepper-bar">
-            <div class="stepper">
-              <button id="play-a-dec" class="step-btn" type="button" aria-label="Decrease first number">−</button>
-              <span id="play-a-val" class="step-val">3</span>
-              <button id="play-a-inc" class="step-btn" type="button" aria-label="Increase first number">+</button>
+    <main class="book-card">
+      <!-- Mode 1: Meet 1-10 -->
+      <section id="meet-panel">
+        <div class="meet-head">
+          <span id="meet-eq" class="eq-pill">1 · One</span>
+          <div class="slot-controls">
+            <button id="meet-btn-prev" class="btn icon-btn" type="button" aria-label="Previous">‹</button>
+            <button id="meet-btn-next" class="btn icon-btn" type="button" aria-label="Next">›</button>
+          </div>
+        </div>
+        <div id="meet-cat-strip" class="cat-strip" aria-label="Meet 1 to 10"></div>
+      </section>
+
+      <!-- Mode 2: Practice (1-10 Quizzes + Add & Subtract) -->
+      <section id="practice-panel" hidden>
+        <div class="sub-tabs">
+          <div class="sub-seg" role="tablist" aria-label="Practice mode">
+            <button id="practice-tab-quiz" class="sub-btn active" type="button">1–10 Quizzes</button>
+            <button id="practice-tab-custom" class="sub-btn" type="button">Add &amp; Subtract</button>
+          </div>
+          <span id="practice-eq" class="eq-pill">1 + 1 = ?</span>
+        </div>
+
+        <!-- Sub 1: 1-10 Shape-Matched Quizzes -->
+        <div id="practice-quiz-box">
+          <div id="practice-cat-strip" class="cat-strip spaced" aria-label="Practice 1 to 10"></div>
+          <div class="eq-row">
+            <div class="eq-left">
+              <span id="practice-op-tag" class="op-tag is-add">Add</span>
             </div>
-            <button id="play-op-btn" class="op-toggle" type="button" aria-label="Switch plus or minus">+</button>
-            <div class="stepper">
-              <button id="play-b-dec" class="step-btn" type="button" aria-label="Decrease second number">−</button>
-              <span id="play-b-val" class="step-val">2</span>
-              <button id="play-b-inc" class="step-btn" type="button" aria-label="Increase second number">+</button>
+            <div class="slot-controls">
+              <button id="practice-btn-prev" class="btn icon-btn" type="button" aria-label="Previous">‹</button>
+              <div id="practice-dots" class="slot-dots"></div>
+              <button id="practice-btn-next" class="btn icon-btn" type="button" aria-label="Next">›</button>
             </div>
           </div>
-          <div id="play-choices" class="choices-row"></div>
+          <div class="practice-action-row">
+            <div id="practice-choices" class="choices-row"></div>
+            <button id="practice-inline-next" class="inline-next-btn" type="button" hidden>Next ›</button>
+          </div>
         </div>
-        <p id="play-feedback" class="feedback-line"></p>
-      </div>
 
-      <div id="play-meet-box" hidden>
-        <div id="meet-strip" class="meet-strip"></div>
-        <p id="meet-feedback" class="feedback-line" style="text-align:center"></p>
-      </div>
-    </section>
-  </main>
+        <!-- Sub 2: Custom Add & Subtract moved inside Practice -->
+        <div id="practice-custom-box" hidden>
+          <div class="custom-math-row">
+            <div class="stepper">
+              <button id="custom-a-dec" class="step-btn" type="button" aria-label="Decrease first number">−</button>
+              <span id="custom-a-val" class="step-val">3</span>
+              <button id="custom-a-inc" class="step-btn" type="button" aria-label="Increase first number">+</button>
+            </div>
+            <button id="custom-op-btn" class="op-toggle" type="button" aria-label="Switch plus or minus">+</button>
+            <div class="stepper">
+              <button id="custom-b-dec" class="step-btn" type="button" aria-label="Decrease second number">−</button>
+              <span id="custom-b-val" class="step-val">2</span>
+              <button id="custom-b-inc" class="step-btn" type="button" aria-label="Increase second number">+</button>
+            </div>
+          </div>
+          <div id="custom-choices" class="choices-row"></div>
+        </div>
+      </section>
+    </main>
+  </div>
 </div>
 
-<script type="module" src="./scene.js"></script>
+<script type="module" src="./scene.js?v=20261210-7"></script>
 </body>
 </html>
