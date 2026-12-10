@@ -829,7 +829,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       } else {
         view.yaw += (view.tyaw - view.yaw) * (1 - Math.exp(-dt * 6));
         view.pitch += (view.tpitch - view.pitch) * (1 - Math.exp(-dt * 6));
-        placeCamera(view.yaw + aYaw + Math.sin(time * 0.21) * 0.5, view.pitch + aPitch + Math.sin(time * 0.17) * 0.3);
+        placeCamera(view.yaw + aYaw, view.pitch + aPitch);
       }
     }
     let focusAt = null;            // look() focuses the lens on a point; otherwise it follows the hero or target

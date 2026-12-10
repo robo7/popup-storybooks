@@ -83,8 +83,8 @@ export const WATCH_SCENES = [
       {
         duration: 3.6,
         equation: '2 + 1',
-        text: 'Two finds golden paper stars! One more block comes to join.',
-        speak: 'Two finds golden paper stars! One more block joins in. Two plus one!',
+        text: 'Two meets One on the sunny picnic mat! Let us count together.',
+        speak: 'Two meets One on the sunny mat! Two plus one!',
         stage: {
           actors: [{ n: 2, x: -3.8, z: -3.2 }, { n: 1, x: 3.8, z: -3.2 }],
           operator: { sym: '+', x: 0, z: -3.2 },

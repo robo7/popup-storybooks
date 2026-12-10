@@ -2,7 +2,6 @@
 // Teaches number recognition (1-10) and basic addition & subtraction with folded-paper Number Blocks.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
-import { createLife } from 'papercraft/lib/paper-life.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
 import { createHarness } from './harness.js';
 import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js';
@@ -508,7 +507,7 @@ if (flags.TEST) {
   ];
   cloudSpots.forEach(([cx, cy, cz, cw, ch], i) => {
     const cPts = P2.roughen(P2.shape.cloud(P2.rng(700 + i), { w: cw, h: ch, puffs: 5 }), rnd);
-    const h = H.popup(cPts, cloudPaint, { x: cx, z: cz, yaw: 0, sway: 0.15 });
+    const h = H.popup(cPts, cloudPaint, { x: cx, z: cz, yaw: 0, sway: 0 });
     h.group.position.y = cy;
     h.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     sceneryHinges.push(h);
@@ -521,7 +520,7 @@ if (flags.TEST) {
     P.felt(0.65);
     P.layer((g) => P2.draw2.ell(g, 0, 3.4, 2.25, 2.25), '#f9df8e', { depth: 0.7 });
   };
-  const sunH = H.popup(sunPts, sunPaint, { x: 19, z: -46, yaw: -0.08, sway: 0.08 });
+  const sunH = H.popup(sunPts, sunPaint, { x: 19, z: -46, yaw: -0.08, sway: 0 });
   sunH.group.position.y = 14.5;
   sunH.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   sceneryHinges.push(sunH);
@@ -545,7 +544,7 @@ if (flags.TEST) {
       { pts: P2.roughen(mound(w, w * 0.44, 6, 0.18), rnd), paint: makeBushPaint(P2.shade(col, -0.08), C.cream, '#cc4b37', false) },
       { pts: P2.roughen(mound(w * 0.76, w * 0.32, 5, 0.14), rnd), paint: makeBushPaint(inner, C.cream, '#d45a42', true), z: 0.38 },
     ], H.cardOpts(x, z, scale));
-    sceneryHinges.push(H.popup(null, null, { node, height: w * 0.44, x, z, yaw, scale, sway: 0.55 }));
+    sceneryHinges.push(H.popup(null, null, { node, height: w * 0.44, x, z, yaw, scale, sway: 0 }));
   }
 
   // Keep the central picnic stage completely clear for the Number Blocks
@@ -569,7 +568,7 @@ if (flags.TEST) {
         z: tz + (rnd() - 0.5) * 1.4,
         cross: true,
         scale: between(0.86, 1.14),
-        sway: 0.45,
+        sway: 0,
         materials: spec.mat,
       }),
     );
@@ -587,14 +586,14 @@ if (flags.TEST) {
       if (mi === 0) {
         addBush(m.x, m.z, between(0.85, 1.1), m.yaw);
       } else if (mi === 1) {
-        sceneryHinges.push(H.popup(flowerPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.8, 1.05), sway: 0.6, materials: flowerMats[(ci + mi) % 2] }));
+        sceneryHinges.push(H.popup(flowerPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.8, 1.05), sway: 0, materials: flowerMats[(ci + mi) % 2] }));
         flowerAnchors.push([m.x, m.z]);
       } else if (mi === 2) {
         sceneryHinges.push(H.popup(rockPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.75, 1.05), materials: rockMat }));
       } else if (mi === 3) {
         sceneryHinges.push(H.popup(shroomPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.85, 1.1), materials: shroomMat }));
       } else {
-        sceneryHinges.push(H.popup(tuftPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.85, 1.15), sway: 0.65, materials: tuftMat }));
+        sceneryHinges.push(H.popup(tuftPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.85, 1.15), sway: 0, materials: tuftMat }));
       }
     });
   });
@@ -612,36 +611,16 @@ if (flags.TEST) {
   ];
   fgSpots.forEach(([fx, fz, sc], i) => {
     addBush(fx, fz, sc, i % 2 ? 0.12 : -0.12);
-    sceneryHinges.push(H.popup(flowerPts, null, { x: fx + (i % 2 === 0 ? 2.4 : -2.4), z: fz + 0.6, scale: sc * 0.9, sway: 0.5, materials: flowerMats[i % 2] }));
+    sceneryHinges.push(H.popup(flowerPts, null, { x: fx + (i % 2 === 0 ? 2.4 : -2.4), z: fz + 0.6, scale: sc * 0.9, sway: 0, materials: flowerMats[i % 2] }));
   });
 }
 
-// ---- 5. World Life: drifting spring petals, fluttering paper butterflies, chimney puffs, cloud shadows, celebration confetti ----
-const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 42, wind: [0.85, 0.32] });
-if (!flags.TEST) {
-  life.fallers({ count: 28, cut: 'petal', colors: ['#f6ebd2', '#efc8b4', '#f2d98a'], size: [0.16, 0.26], fall: [0.42, 0.72], sway: 0.5 });
-  if (flowerAnchors.length) {
-    life.flyers({ count: 9, cut: 'wing', colors: ['#e8b648', '#d97a66', '#f2e6c8'], size: 0.21, anchors: flowerAnchors, height: [0.5, 1.35] });
-  }
-  if (chimneyAnchors.length) {
-    life.puffs({ at: chimneyAnchors, perEmitter: 3, size: [0.18, 0.36], colors: ['#f4ead6', '#ebe0c8'] });
-  }
-  life.cloudShadows({ count: 3, size: [14, 22], alpha: 0.09, speed: 0.4, color: '#2b2014' });
-}
-const confetti = life.bursts({
-  capacity: 110,
-  cut: 'confetti',
-  colors: ['#cc4b37', '#dc7b34', '#dfa836', '#638c47', '#4a8da6', '#f6ecd6'],
-  size: [0.14, 0.24],
-  gravity: 1.45,
-  drag: 1.65,
-});
+// ---- 5. Calm Static Scenery (floating petals, butterflies, smoke, cloud shadows & confetti removed for clean focus) ----
+const confetti = { spawn() {} };
 
 H.onStep((t, dt) => {
-  life.update(dt, H.target);
   updateStageAnimations(t, dt);
 });
-H.onRestart(() => life.reset(H.target));
 
 // ---- 6. Dynamic Pop-Up Stage Manager (Number Blocks 1-10, operators, story props) ----
 const blockPool = new Map();     // key `${n}#${slot}` -> { hinge, node, n, hopT }
@@ -703,6 +682,7 @@ function setStage({ actors = [], operator = null, props = [] }, immediate = fals
   }
   const propSlots = new Map();
   for (const p of props) {
+    if (p.kind === 'star') continue;
     const slot = propSlots.get(p.kind) || 0;
     propSlots.set(p.kind, slot + 1);
     const entry = getOrCreateProp(p.kind, slot);
@@ -1265,7 +1245,7 @@ function renderPlayMath({ speak = true } = {}) {
         const wordOp = state.playOp === '+' ? 'plus' : 'minus';
         const msg = `Yes! ${NUMBER_WORDS[state.playA]} ${wordOp} ${NUMBER_WORDS[state.playB]} equals ${NUMBER_WORDS[ans]}!`;
         ui.playFeedback.textContent = msg;
-        setStage({ actors: [{ n: ans, x: 0, z: -3.5, scale: ans === 7 ? 0.82 : 1 }], props: [{ kind: 'star', x: -4.4, z: -2.6, scale: 0.9 }, { kind: 'star', x: 4.4, z: -2.6, scale: 0.9 }] });
+        setStage({ actors: [{ n: ans, x: 0, z: -3.5, scale: ans === 7 ? 0.82 : 1 }], props: [] });
         audio.chimeCelebrate();
         confetti.spawn([0, 4.2, -3.5], { count: 32, speed: [1.1, 2.1], upBoost: 1.15 });
         audio.speak(msg);
@@ -1307,7 +1287,7 @@ function renderPlayMeet(n, { speak = true } = {}) {
   const sc = n === 7 ? 0.82 : 1;
   setStage({
     actors: [{ n, x: 0, z: -3.6, scale: sc }],
-    props: [{ kind: 'star', x: -4.8, z: -2.5, scale: 0.85 }, { kind: 'apple', x: 4.8, z: -2.5, scale: 0.85 }],
+    props: [{ kind: 'apple', x: 4.8, z: -2.5, scale: 0.85 }],
   });
   if (speak) {
     audio.chimeCount(n);
