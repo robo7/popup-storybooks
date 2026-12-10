@@ -115,9 +115,11 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   if (Q.has('capture')) document.getElementById('hint')?.remove();
 
   // ---- renderer, the output frame, camera, paper ------------------------------------------------------------------
+  const isMobile = /iPhone|iPad|iPod|Android|MicroMessenger/i.test(navigator.userAgent) || (innerWidth <= 900 && navigator.maxTouchPoints > 0);
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.BasicShadowMap;     // the PCSS patch reads raw depth
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
   document.body.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(ground);
@@ -199,10 +201,9 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   }
   const target = aimed(LENS);
   const camera = new THREE.PerspectiveCamera(LENS.fovY, LENS.aspect, 5, 600);
-  // Print resolution: the kit's prints are tuned for a 1080 px short side at the template's distance and lens (~35 px
-  // per world unit at the target). A bigger output (?size: a 4K frame prints 2x; a tall frame brought closer by its
-  // mag) or a closer camera prints finer and builds slower; the live window keeps 1x for its size. ?res= sets it.
-  const PRINT = Number(Q.get('res')) || Math.min(2.5, Math.max(1, (SIZE ? LENS.mag * Math.min(...SIZE) : 1080) / (2 * view.dist * Math.tan(rad(view.fov / 2))) / 35.4));
+  // Print resolution: cap aggressively on mobile so iOS WKWebView never exceeds its 2D canvas memory budget
+  const rawPrint = Math.max(1, (SIZE ? LENS.mag * Math.min(...SIZE) : 1080) / (2 * view.dist * Math.tan(rad(view.fov / 2))) / 35.4);
+  const PRINT = Number(Q.get('res')) || Math.min(isMobile ? 1.0 : 1.5, rawPrint);
   setPrintScale(PRINT);
   const frame = { w: box0.w, h: box0.h, aspect: LENS.aspect, fovY: LENS.fovY, wide: LENS.wide, tall: LENS.tall, lat: LENS.lat, mag: LENS.mag, printScale: PRINT, size: SIZE };
   // the paper stock under every print and the ground: warm cream by default; a cold world (snow, ice, a pale station)
@@ -271,8 +272,10 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
    */
   function printGround(draw, { ppu = 22, seed = 20 } = {}) {
     const G = bounds, gw = G.x1 - G.x0, gd = G.z1 - G.z0, W = Math.round(gw * ppu), H = Math.round(gd * ppu), rnd = P2.rng(seed);
-    // the sheet prints finer with the frame (PRINT), inside browser canvas limits; draw works in ppu pixels regardless
-    const k = Math.min(PRINT, 16000 / Math.max(W, H), Math.sqrt(1.2e8 / (W * H))), dens = gw * gd / AREA0;
+    // Cap ground canvas tightly (especially on iOS/WeChat where total 2D canvas RAM is capped at ~224-384 MB)
+    const maxGroundSide = isMobile ? 2048 : 4096;
+    const maxGroundPx = isMobile ? 4.2e6 : 1.6e7;
+    const k = Math.min(PRINT, maxGroundSide / Math.max(W, H), Math.sqrt(maxGroundPx / (W * H))), dens = gw * gd / AREA0;
     const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
     const g = c.getContext('2d');
     g.setTransform(k, 0, 0, k, 0, 0);
@@ -492,7 +495,9 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   function start() {
     const hero = H.hero;   // optional: place-only dioramas, scrolling worlds & orbital films need no walking hero
     const L = { target: new THREE.Vector3(-1, 0, -12), keyDir: [-0.8, 0.95, 0.55], key: '#ffdcb2', keyIntensity: 3.0, fill: '#f2dcc2', fillIntensity: 0.8,
-      fillDir: [0.45, 0.5, 1.0], sky: '#fff0da', ground: '#b39a78', skyIntensity: 0.42, shadowExtent: 50, distance: 100, mapSize: 4096, leak: '#a0602c', softness: 0.26, maxPenumbra: 1.4, ...light };
+      fillDir: [0.45, 0.5, 1.0], sky: '#fff0da', ground: '#b39a78', skyIntensity: 0.42, shadowExtent: 50, distance: 100, mapSize: isMobile ? 2048 : 4096, leak: '#a0602c', softness: 0.26, maxPenumbra: 1.4, ...light };
+    // Reclaim temporary 2D print scratch canvases before allocating WebGL shadow & post buffers
+    P2.releaseScratch?.();
     // key from the side, ~55 deg off the camera axis and ~45 deg up: faces stay lit, shadows fall sideways where the
     // camera sees them (a key from behind the camera hides every shadow)
     const lights = paperLights(scene, L);
@@ -596,6 +601,8 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // camera: looking down into the world (40-55 deg), long lens, gentle drift; drag to look around
     let drag = null;
     renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; sound.unlock(); });
+    addEventListener('pointerdown', () => sound.unlock(), { passive: true });
+    addEventListener('touchstart', () => sound.unlock(), { passive: true });
     addEventListener('keydown', () => sound.unlock());     // a player on the keys alone hears it too
     addEventListener('pointermove', (e) => {
       if (!drag || H.cameraController) return;

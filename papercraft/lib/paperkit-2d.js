@@ -420,6 +420,13 @@ function scratch(i, W, H) {
   x.clearRect(0, 0, W, H);
   return c;
 }
+/** Release cached 2D scratch canvases so iOS Safari / WeChat WKWebView can reclaim 2D canvas memory. */
+export function releaseScratch() {
+  for (let i = 0; i < _scr.length; i++) {
+    if (_scr[i]) { _scr[i].width = 0; _scr[i].height = 0; }
+  }
+  _scr.length = 0;
+}
 let _felt = null;
 /** A tileable mottle of soft light and dark blotches plus short fibres (alpha only): each layer gets its own patch. */
 function feltPattern() {
@@ -535,9 +542,10 @@ export function printCard(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed =
   // holes: outlines cut out of the card (a door you walk through, windows, the gaps between rungs or spokes), in shape
   // units and inside the outline; each is cut away at the end and P.rim prints its cut edge like the outline's
   const box = bbox(pts);
-  // scale: print finer (a 4K frame: 2) with every pixel-sized detail (blurs, minimum widths, the fibre sheet) scaled
-  // too, so the card reads the same, only sharper
-  const ppu = Math.min(pxPerUnit * scale, maxPx * scale / Math.max(box.w, box.h));
+  // Cap single-card canvas dimensions tightly on mobile WebKit so total 2D canvas memory never exceeds iOS limits
+  const isMobile = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod|Android|MicroMessenger/i.test(navigator.userAgent) || (typeof innerWidth !== 'undefined' && innerWidth <= 900 && navigator.maxTouchPoints > 0));
+  const capPx = isMobile ? Math.min(maxPx, 1024) : maxPx;
+  const ppu = Math.min(pxPerUnit * scale, capPx / Math.max(box.w, box.h));
   const W = Math.max(2, Math.ceil(box.w * ppu)), H = Math.max(2, Math.ceil(box.h * ppu));
   const c = makeCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); // CPU raster: many small draws + one upload; far faster than a GPU canvas flushed by readbacks
   const r = rng(seed);

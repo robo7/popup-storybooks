@@ -1128,9 +1128,9 @@ uniform vec3 uHaze; uniform vec3 uHazeP;
 uniform vec4 uLens;    // vignette, grain, grain px, chroma px
 uniform vec3 uVignetteColor; uniform float uTime; uniform float uSharpen;
 vec3 aces( vec3 x ) { return clamp( ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 ), 0.0, 1.0 ); }
-vec3 toSRGB( vec3 c ) { c = max( c, 0.0 ); return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
+vec3 toSRGB( vec3 c ) { c = max( c, vec3( 0.0 ) ); return mix( c * 12.92, 1.055 * pow( max( c, vec3( 1e-6 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
 float luma( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
-vec3 viewAt( vec2 uv ) { vec4 v = uInvProj * vec4( uv * 2.0 - 1.0, rawDepth( uv ) * 2.0 - 1.0, 1.0 ); return v.xyz / v.w; }
+vec3 viewAt( vec2 uv ) { vec4 v = uInvProj * vec4( uv * 2.0 - 1.0, rawDepth( uv ) * 2.0 - 1.0, 1.0 ); return v.xyz / max( abs( v.w ), 1e-6 ) * ( v.w < 0.0 ? -1.0 : 1.0 ); }
 float contactAO( vec2 uv, vec2 texel ) {
   vec3 P = viewAt( uv );
   if ( -P.z > uFar * 0.9 ) return 1.0;
@@ -1138,7 +1138,10 @@ float contactAO( vec2 uv, vec2 texel ) {
   vec3 pu = viewAt( uv + vec2( 0.0, texel.y ) ), pd = viewAt( uv - vec2( 0.0, texel.y ) );
   vec3 dx = abs( pr.z - P.z ) < abs( P.z - pl.z ) ? pr - P : P - pl;   // smaller-difference neighbours: no smear
   vec3 dy = abs( pu.z - P.z ) < abs( P.z - pd.z ) ? pu - P : P - pd;   // across silhouettes
-  vec3 N = normalize( cross( dx, dy ) );
+  vec3 cr = cross( dx, dy );
+  float crLen = length( cr );
+  if ( crLen < 1e-6 ) return 1.0;
+  vec3 N = cr / crLen;
   float R = uAo.y;
   vec2 rUv = R * uProjXY / ( 2.0 * max( -P.z, 1e-3 ) );
   float phi = ign( gl_FragCoord.xy * 1.37 ) * 6.2831853, occ = 0.0;
@@ -1237,8 +1240,10 @@ export class PaperPost {
     this.o = { ...LENS_DEFAULTS, ...opts };
     this.focus = new THREE.Vector3();
     renderer.toneMapping = THREE.NoToneMapping;
+    const isMobile = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod|Android|MicroMessenger/i.test(navigator.userAgent) || (typeof innerWidth !== 'undefined' && innerWidth <= 900 && navigator.maxTouchPoints > 0));
     const rtOpts = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace };
-    this.rtScene = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, samples: 4 });
+    // Avoid MSAA + DepthTexture resolve bugs and heavy VRAM usage on iOS Safari / WeChat WKWebView
+    this.rtScene = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, samples: isMobile ? 0 : 4 });
     this.rtScene.depthTexture = new THREE.DepthTexture(2, 2);
     this.rtDof = new THREE.WebGLRenderTarget(2, 2, rtOpts);
     const shared = {

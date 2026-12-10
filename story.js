@@ -40,7 +40,7 @@ export const WATCH_SCENES = [
   {
     id: 2,
     badge: 'Scene 2 of 8 · One Plus One',
-    title: 'One Plus One Makes Two!',
+    title: 'One Plus One Equals Two!',
     beats: [
       {
         duration: 3.6,
@@ -63,8 +63,8 @@ export const WATCH_SCENES = [
       {
         duration: 3.8,
         equation: '1 + 1 = 2',
-        text: 'Pop! One plus one makes Two! Two orange blocks with shiny glasses!',
-        speak: 'Pop! One plus one makes Two! One, two!',
+        text: 'Pop! One plus one equals Two! Two orange blocks with shiny glasses!',
+        speak: 'Pop! One plus one equals Two! One, two!',
         stage: {
           actors: [{ n: 2, x: 0, z: -3.2 }],
           props: [{ kind: 'apple', x: -3.5, z: -2.4, scale: 0.95 }, { kind: 'apple', x: 3.5, z: -2.4, scale: 0.95 }],
@@ -78,7 +78,7 @@ export const WATCH_SCENES = [
   {
     id: 3,
     badge: 'Scene 3 of 8 · Count to Three',
-    title: 'Two Plus One Makes Three!',
+    title: 'Two Plus One Equals Three!',
     beats: [
       {
         duration: 3.6,
@@ -104,8 +104,8 @@ export const WATCH_SCENES = [
       {
         duration: 3.8,
         equation: '2 + 1 = 3',
-        text: 'Hooray! Two plus one makes Three! One, two, three yellow blocks with a crown!',
-        speak: 'Hooray! Two plus one makes Three! One, two, three!',
+        text: 'Hooray! Two plus one equals Three! One, two, three yellow blocks with a crown!',
+        speak: 'Hooray! Two plus one equals Three! One, two, three!',
         stage: {
           actors: [{ n: 3, x: 0, z: -3.2 }],
           props: [
@@ -122,8 +122,8 @@ export const WATCH_SCENES = [
   },
   {
     id: 4,
-    badge: 'Scene 4 of 8 · Make a Square',
-    title: 'Two Plus Two Makes Four!',
+    badge: 'Scene 4 of 8 · Build a Square',
+    title: 'Two Plus Two Equals Four!',
     beats: [
       {
         duration: 3.6,
@@ -146,8 +146,8 @@ export const WATCH_SCENES = [
       {
         duration: 3.8,
         equation: '2 + 2 = 4',
-        text: 'Awesome! Two plus two makes Four! Four green blocks in a cozy square!',
-        speak: 'Awesome! Two plus two makes Four! One, two, three, four!',
+        text: 'Awesome! Two plus two equals Four! Four green blocks in a cozy square!',
+        speak: 'Awesome! Two plus two equals Four! One, two, three, four!',
         stage: {
           actors: [{ n: 4, x: 0, z: -3.2 }],
           props: [
@@ -164,7 +164,7 @@ export const WATCH_SCENES = [
   {
     id: 5,
     badge: 'Scene 5 of 8 · High Five',
-    title: 'Four Plus One Makes Five!',
+    title: 'Four Plus One Equals Five!',
     beats: [
       {
         duration: 3.6,
@@ -187,8 +187,8 @@ export const WATCH_SCENES = [
       {
         duration: 4.0,
         equation: '4 + 1 = 5',
-        text: 'High Five! Four plus one makes Five! Five bright blue blocks and a star!',
-        speak: 'High Five! Four plus one makes Five! One, two, three, four, five!',
+        text: 'High Five! Four plus one equals Five! Five bright blue blocks and a star!',
+        speak: 'High Five! Four plus one equals Five! One, two, three, four, five!',
         stage: {
           actors: [{ n: 5, x: 0, z: -3.4 }],
           props: [
@@ -350,8 +350,8 @@ export const PRACTICE_ITEMS = [
     id: 2,
     badge: 'Practice 2 of 7 · Add',
     title: 'One Plus One',
-    text: 'What do 1 + 1 make together?',
-    speakText: 'What do one plus one make?',
+    text: 'What does 1 + 1 equal?',
+    speakText: 'What does one plus one equal?',
     kind: 'add',
     a: 1,
     b: 1,
@@ -365,7 +365,7 @@ export const PRACTICE_ITEMS = [
       operator: { sym: '+', x: 0, z: -3.2 },
       props: [{ kind: 'apple', x: -6.2, z: -2.3, scale: 0.9 }, { kind: 'apple', x: 6.2, z: -2.3, scale: 0.9 }],
     },
-    celebrationText: 'Yes! One plus one makes Two!',
+    celebrationText: 'Yes! One plus one equals Two!',
     celebrationActors: [{ n: 2, x: 0, z: -3.2 }],
     celebrationProps: [{ kind: 'apple', x: -3.4, z: -2.4, scale: 0.95 }, { kind: 'apple', x: 3.4, z: -2.4, scale: 0.95 }],
   },
@@ -388,7 +388,7 @@ export const PRACTICE_ITEMS = [
       operator: { sym: '+', x: 0, z: -3.2 },
       props: [{ kind: 'star', x: -6.6, z: -3.8, scale: 0.92 }, { kind: 'star', x: 6.6, z: -3.8, scale: 0.92 }],
     },
-    celebrationText: 'Hooray! Two plus one makes Three!',
+    celebrationText: 'Hooray! Two plus one equals Three!',
     celebrationActors: [{ n: 3, x: 0, z: -3.2 }],
     celebrationProps: [{ kind: 'star', x: -3.9, z: -2.8, scale: 0.95 }, { kind: 'star', x: 3.9, z: -2.8, scale: 0.95 }],
   },
@@ -396,8 +396,8 @@ export const PRACTICE_ITEMS = [
     id: 4,
     badge: 'Practice 4 of 7 · Add',
     title: 'Two Plus Two',
-    text: 'Put Two and Two together! What square do they make?',
-    speakText: 'Put two and two together! What do two plus two make?',
+    text: 'Put Two and Two together! What does 2 + 2 equal?',
+    speakText: 'Put two and two together! What does two plus two equal?',
     kind: 'add',
     a: 2,
     b: 2,
@@ -411,7 +411,7 @@ export const PRACTICE_ITEMS = [
       operator: { sym: '+', x: 0, z: -3.2 },
       props: [{ kind: 'apple', x: -6.8, z: -2.4, scale: 0.9 }],
     },
-    celebrationText: 'Awesome! Two plus two makes Four!',
+    celebrationText: 'Awesome! Two plus two equals Four!',
     celebrationActors: [{ n: 4, x: 0, z: -3.2 }],
     celebrationProps: [{ kind: 'star', x: -4.2, z: -2.7, scale: 0.9 }, { kind: 'star', x: 4.2, z: -2.7, scale: 0.9 }],
   },
@@ -434,7 +434,7 @@ export const PRACTICE_ITEMS = [
       operator: { sym: '+', x: 0, z: -3.2 },
       props: [{ kind: 'star', x: 6.7, z: -3.1, scale: 0.95 }],
     },
-    celebrationText: 'High Five! Four plus one makes Five!',
+    celebrationText: 'High Five! Four plus one equals Five!',
     celebrationActors: [{ n: 5, x: 0, z: -3.4 }],
     celebrationProps: [{ kind: 'star', x: -3.8, z: -2.8, scale: 1.0 }, { kind: 'star', x: 3.8, z: -2.8, scale: 1.0 }],
   },
@@ -486,31 +486,65 @@ export const PRACTICE_ITEMS = [
   },
 ];
 
-/** Gentle felt-piano chimes + friendly slow English Web Speech narration for a 4-year-old. */
+const NOVELTY_VOICE_RE = /\b(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Eddy|Flo|Fred|Good News|Grandma|Grandpa|Jester|Junior|Kathy|Organ|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
+
+function scoreVoice(v) {
+  if (!v || !v.lang || !/^en\b/i.test(v.lang)) return -1000;
+  const name = v.name || '';
+  if (NOVELTY_VOICE_RE.test(name)) return -500;
+  let score = 0;
+  if (/^en[-_]US$/i.test(v.lang)) score += 30;
+  else if (/^en[-_]GB$/i.test(v.lang)) score += 22;
+  else score += 10;
+
+  // Prefer natural / enhanced / neural voices over robotic compact ones
+  if (/(Premium|Enhanced|Natural|Neural|Siri|Online)/i.test(name)) score += 50;
+  if (/(Google US English|Microsoft Aria|Microsoft Jenny|Samantha|Ava|Allison|Zoe|Nicky|Karen|Moira|Tessa|Victoria|Daniel|Alex)/i.test(name)) score += 35;
+  if (/Compact/i.test(name)) score -= 12;
+  if (v.localService) score += 4;
+  return score;
+}
+
+/** Gentle felt-piano chimes + friendly natural English Web Speech narration for a 4-year-old. */
 export class StoryAudio {
   constructor() {
     this.muted = false;
+    this.unlocked = false;
     this.ctx = null;
     this.cache = new Map();
     this.scale = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76]; // C major scale for counting 1..10
     this.voice = null;
+    this.pendingSpeech = null;
+    this._speakTimer = null;
+    this._activeUtterance = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const pickVoice = () => {
-        const vs = window.speechSynthesis.getVoices() || [];
-        this.voice =
-          vs.find((v) => /en[-_](US|GB)/i.test(v.lang) && /(Samantha|Karen|Daniel|Google US English|Moira|Tessa)/i.test(v.name)) ||
-          vs.find((v) => /^en/i.test(v.lang)) ||
-          null;
-      };
-      pickVoice();
-      window.speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
+      this._pickVoice();
+      window.speechSynthesis.addEventListener?.('voiceschanged', () => this._pickVoice());
     }
+  }
+
+  _pickVoice() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const vs = window.speechSynthesis.getVoices() || [];
+    if (!vs.length) return this.voice;
+    let best = null;
+    let bestScore = -999;
+    for (const v of vs) {
+      const s = scoreVoice(v);
+      if (s > bestScore) {
+        bestScore = s;
+        best = v;
+      }
+    }
+    if (best && bestScore > -100) this.voice = best;
+    return this.voice;
   }
 
   ensureCtx() {
     if (this.muted) return null;
-    if (!this.ctx && typeof AudioContext !== 'undefined') {
-      this.ctx = new AudioContext();
+    const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+    if (!this.ctx && AC) {
+      this.ctx = new AC();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -518,29 +552,106 @@ export class StoryAudio {
     return this.ctx;
   }
 
+  /** Call synchronously inside the first user tap / click / keydown to unlock iOS & WeChat WebView audio. */
+  unlock({ playPending = true } = {}) {
+    const firstUnlock = !this.unlocked;
+    this.unlocked = true;
+    const ctx = this.ensureCtx();
+    if (ctx) {
+      try {
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        // 1-sample silent buffer reliably wakes WebAudio on iOS Safari / WeChat WKWebView
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // ignore unlock errors
+      }
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      this._pickVoice();
+      try {
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      } catch {
+        // ignore
+      }
+      if (firstUnlock && playPending && this.pendingSpeech && !this.muted) {
+        const pending = this.pendingSpeech;
+        this.pendingSpeech = null;
+        this.speak(pending.text, pending.opts);
+      } else if (!playPending) {
+        this.pendingSpeech = null;
+      }
+    }
+  }
+
   setMuted(m) {
     this.muted = m;
-    if (m && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    if (m) {
+      this.pendingSpeech = null;
+      this.cancelSpeech();
     }
   }
 
   cancelSpeech() {
+    if (this._speakTimer) {
+      clearTimeout(this._speakTimer);
+      this._speakTimer = null;
+    }
+    this._activeUtterance = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
     }
   }
 
-  speak(text, { rate = 0.88, pitch = 1.06 } = {}) {
+  speak(text, { rate = 0.94, pitch = 1.0 } = {}) {
     if (this.muted || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (!this.unlocked) {
+      // Queue for immediate playback on first tap if browser blocks autoplay
+      this.pendingSpeech = { text, opts: { rate, pitch } };
+    }
     try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-US';
-      u.rate = rate;
-      u.pitch = pitch;
-      if (this.voice) u.voice = this.voice;
-      window.speechSynthesis.speak(u);
+      const synth = window.speechSynthesis;
+      if (!this.voice) this._pickVoice();
+      if (this._speakTimer) {
+        clearTimeout(this._speakTimer);
+        this._speakTimer = null;
+      }
+      const needsCancel = synth.speaking || synth.pending;
+      if (needsCancel) synth.cancel();
+
+      const startUtterance = () => {
+        if (this.muted) return;
+        try {
+          if (synth.paused) synth.resume();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = this.voice?.lang || 'en-US';
+          u.rate = rate;
+          u.pitch = pitch;
+          if (this.voice) u.voice = this.voice;
+          // Retain strong reference so iOS Safari / WKWebView doesn't GC the utterance mid-sentence
+          this._activeUtterance = u;
+          u.onend = () => { if (this._activeUtterance === u) this._activeUtterance = null; };
+          u.onerror = () => { if (this._activeUtterance === u) this._activeUtterance = null; };
+          u.onstart = () => { this.pendingSpeech = null; };
+          synth.speak(u);
+        } catch {
+          // ignore
+        }
+      };
+
+      // On iOS Safari / WeChat WKWebView, calling speak() in the exact same tick after cancel() can silently drop audio
+      if (needsCancel) {
+        this._speakTimer = setTimeout(startUtterance, 60);
+      } else {
+        startUtterance();
+      }
     } catch {
       // Ignore speech synthesis errors on headless browsers
     }

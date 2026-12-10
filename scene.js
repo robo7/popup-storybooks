@@ -423,7 +423,7 @@ function placeHillock(x, z, { w = 13, h = 6.2, n = 3, col = C.hill, yaw = 0 } = 
     z: k * 0.65,
   }));
   return H.popup(null, null, {
-    node: layeredCard(layers, H.cardOpts(x, z)),
+    node: layeredCard(layers, H.cardOpts(x, z, 1, null, 0.38)),
     height: h, x, z, yaw,
   });
 }
@@ -842,12 +842,43 @@ function foldMeadow(open) {
 H.cue(0.12, () => {
   foldMeadow(true);
   if (!flags.TEST) {
-    startWatchScene(0, { autoplay: true, speak: false, immediate: true });
+    startWatchScene(0, { autoplay: true, speak: true, immediate: true });
   }
 });
 
 // ---- 8. Tap / Click 3D Number Blocks to Count Out Loud ----
 const audio = new StoryAudio();
+const soundHintBtn = document.getElementById('btn-sound-hint');
+
+function syncSoundHint() {
+  if (!soundHintBtn) return;
+  const shouldShow = !audio.unlocked && !audio.muted && !flags.TEST && !new URLSearchParams(location.search).has('capture');
+  soundHintBtn.hidden = !shouldShow;
+}
+
+function handleFirstAudioGesture(e) {
+  if (audio.unlocked) return;
+  const target = e?.target;
+  const isOwnSpeakingBtn = target instanceof Element && Boolean(
+    target.closest('button:not(#btn-sound-hint)')
+  );
+  audio.unlock({ playPending: !isOwnSpeakingBtn });
+  syncSoundHint();
+}
+
+window.addEventListener('touchstart', handleFirstAudioGesture, { passive: true, capture: true });
+window.addEventListener('pointerdown', handleFirstAudioGesture, { passive: true, capture: true });
+window.addEventListener('click', handleFirstAudioGesture, { capture: true });
+window.addEventListener('keydown', handleFirstAudioGesture, { capture: true });
+soundHintBtn?.addEventListener('click', () => {
+  audio.unlock();
+  syncSoundHint();
+  if (state.mode === 'watch' && !audio.pendingSpeech) {
+    const b = WATCH_SCENES[state.watchScene]?.beats[state.watchBeat];
+    if (b?.speak) audio.speak(b.speak);
+  }
+});
+syncSoundHint();
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = null;
@@ -1232,7 +1263,7 @@ function renderPlayMath({ speak = true } = {}) {
         btn.classList.add('correct');
         ui.playEqText.textContent = `${state.playA} ${opGlyph} ${state.playB} = ${ans}`;
         const wordOp = state.playOp === '+' ? 'plus' : 'minus';
-        const msg = `Yes! ${NUMBER_WORDS[state.playA]} ${wordOp} ${NUMBER_WORDS[state.playB]} makes ${NUMBER_WORDS[ans]}!`;
+        const msg = `Yes! ${NUMBER_WORDS[state.playA]} ${wordOp} ${NUMBER_WORDS[state.playB]} equals ${NUMBER_WORDS[ans]}!`;
         ui.playFeedback.textContent = msg;
         setStage({ actors: [{ n: ans, x: 0, z: -3.5, scale: ans === 7 ? 0.82 : 1 }], props: [{ kind: 'star', x: -4.4, z: -2.6, scale: 0.9 }, { kind: 'star', x: 4.4, z: -2.6, scale: 0.9 }] });
         audio.chimeCelebrate();
@@ -1380,6 +1411,8 @@ ui.btnRead?.addEventListener('click', () => {
 });
 ui.btnMute?.addEventListener('click', () => {
   audio.setMuted(!audio.muted);
+  if (!audio.muted) audio.unlock();
+  syncSoundHint();
   ui.btnMute.textContent = audio.muted ? 'Sound Off' : 'Sound On';
 });
 ui.btnFold?.addEventListener('click', () => {
