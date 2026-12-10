@@ -9,20 +9,22 @@
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --ink: #3c2516;
-    --ink-soft: rgba(60, 37, 22, 0.74);
-    --page: rgba(246, 236, 215, 0.92);
-    --core: #fbf6ea;
-    --accent: #bc4b34;
-    --accent-green: #467841;
-    --gold: #cf8f24;
+    --ink: #472c1a;
+    --ink-soft: rgba(71, 44, 26, 0.72);
+    --page: rgba(255, 250, 238, 0.78);
+    --core: rgba(255, 253, 247, 0.9);
+    --accent: #ef6c4d;
+    --accent-deep: #d9573b;
+    --accent-green: #469058;
+    --gold: #efa72b;
 
-    --island-bg: rgba(26, 19, 14, 0.88);
-    --island-surface: rgba(255, 248, 234, 0.12);
-    --island-surface-hover: rgba(255, 248, 234, 0.22);
-    --island-ink: #faf3e5;
-    --island-ink-dim: rgba(250, 243, 229, 0.76);
-    --island-border: rgba(255, 244, 220, 0.18);
+    --glass-bg: linear-gradient(155deg, rgba(255, 253, 248, 0.66) 0%, rgba(255, 246, 226, 0.42) 55%, rgba(252, 238, 212, 0.54) 100%);
+    --glass-bg-hover: linear-gradient(155deg, rgba(255, 254, 250, 0.78) 0%, rgba(255, 248, 230, 0.56) 55%, rgba(253, 241, 218, 0.66) 100%);
+    --glass-border: rgba(255, 255, 255, 0.74);
+    --glass-shadow: 0 8px 24px rgba(84, 58, 28, 0.14), 0 1px 3px rgba(84, 58, 28, 0.08), inset 0 1.5px 1px rgba(255, 255, 255, 0.88), inset 0 -1px 2px rgba(196, 152, 98, 0.22);
+    --glass-surface-hover: rgba(255, 255, 255, 0.46);
+    --island-ink: #472c1a;
+    --island-ink-dim: rgba(71, 44, 26, 0.76);
 
     --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Georgia, serif;
     --font-serif: Georgia, "Songti SC", "PingFang SC", serif;
@@ -79,20 +81,20 @@
     min-width: 38px;
     padding: 0 10px;
     border-radius: 999px;
-    border: 1px solid var(--island-border);
-    background: var(--island-bg);
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
     color: var(--island-ink);
     font: 700 12px/1 var(--font-ui);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 8px 22px rgba(24, 15, 8, 0.24), inset 0 1px 0 rgba(255, 248, 232, 0.12);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    transition: transform 0.12s ease, background-color 0.16s ease;
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(185%) brightness(1.06);
+    -webkit-backdrop-filter: blur(22px) saturate(185%) brightness(1.06);
+    transition: transform 0.12s ease, background 0.16s ease, box-shadow 0.16s ease;
   }
-  .corner-pill:hover { background: rgba(42, 31, 23, 0.94); }
+  .corner-pill:hover { background: var(--glass-bg-hover); }
   .corner-pill:active { transform: scale(0.94); }
   .corner-pill.speaker {
     width: 38px;
@@ -102,8 +104,10 @@
   .corner-pill.speaker #icon-sound-on { display: block; }
   .corner-pill.speaker #icon-sound-off { display: none; }
   .corner-pill.speaker.is-muted {
-    background: rgba(154, 48, 34, 0.9);
-    color: #ffe3dd;
+    background: linear-gradient(155deg, rgba(244, 112, 92, 0.82), rgba(214, 74, 58, 0.72));
+    border-color: rgba(255, 232, 226, 0.72);
+    color: #fffaf8;
+    box-shadow: 0 6px 18px rgba(214, 74, 58, 0.28), inset 0 1.5px 1px rgba(255, 255, 255, 0.55);
   }
   .corner-pill.speaker.is-muted #icon-sound-on { display: none; }
   .corner-pill.speaker.is-muted #icon-sound-off { display: block; }
@@ -113,14 +117,14 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    background: var(--island-bg);
+    background: var(--glass-bg);
     color: var(--island-ink);
-    border: 1px solid var(--island-border);
+    border: 1px solid var(--glass-border);
     border-radius: 999px;
     padding: 4px;
-    box-shadow: 0 10px 28px rgba(24, 15, 8, 0.28), inset 0 1px 0 rgba(255, 248, 232, 0.12);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(185%) brightness(1.06);
+    -webkit-backdrop-filter: blur(22px) saturate(185%) brightness(1.06);
     max-width: calc(100% - 88px);
   }
 
@@ -128,24 +132,25 @@
     border: 0;
     background: transparent;
     color: var(--island-ink-dim);
-    font: 600 12.5px/1 var(--font-ui);
+    font: 700 12.5px/1 var(--font-ui);
     padding: 8px 11px;
     min-height: 30px;
     border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
-    transition: background-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+    transition: background 0.16s ease, color 0.16s ease, transform 0.1s ease, box-shadow 0.16s ease;
   }
-  .island-btn:hover { color: var(--island-ink); background: var(--island-surface); }
+  .island-btn:hover { color: var(--island-ink); background: var(--glass-surface-hover); }
   .island-btn:active { transform: scale(0.96); }
   .island-btn.active {
-    background: var(--core);
-    color: var(--ink);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    background: linear-gradient(180deg, #ff9968 0%, #ef6c4d 100%);
+    color: #fffef9;
+    box-shadow: 0 3px 10px rgba(239, 108, 77, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   }
   .island-btn.is-open-cta {
-    background: var(--gold);
+    background: linear-gradient(180deg, #f8c84e 0%, #e59a24 100%);
     color: #fffdf8;
+    box-shadow: 0 3px 10px rgba(229, 154, 36, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   }
 
   /* ---- Bottom Area: Floating Animated Finger "Tap to Read" + Compact Bottom Card ---- */
@@ -166,21 +171,21 @@
     padding: 5px 12px 5px 9px;
     min-height: 32px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 246, 224, 0.72);
-    background: rgba(251, 246, 234, 0.92);
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
     color: var(--ink);
     font: 700 12px/1 var(--font-ui);
     cursor: pointer;
-    box-shadow: 0 6px 18px rgba(45, 26, 12, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    transition: transform 0.12s ease, background-color 0.16s ease;
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(185%) brightness(1.06);
+    -webkit-backdrop-filter: blur(22px) saturate(185%) brightness(1.06);
+    transition: transform 0.12s ease, background 0.16s ease;
   }
-  .tap-read-pill:hover { background: #fffaf0; }
+  .tap-read-pill:hover { background: var(--glass-bg-hover); }
   .tap-read-pill:active { transform: scale(0.95); }
   .tap-read-pill.needs-unlock {
-    background: rgba(207, 143, 36, 0.95);
-    border-color: rgba(255, 242, 206, 0.65);
+    background: linear-gradient(180deg, rgba(248, 200, 78, 0.92) 0%, rgba(232, 158, 38, 0.88) 100%);
+    border-color: rgba(255, 246, 214, 0.78);
     color: #fffdf8;
   }
 
@@ -203,17 +208,17 @@
     .finger-icon { animation: none; }
   }
 
-  /* ---- Slim Floating Bottom Card ---- */
+  /* ---- Slim Floating Bottom Card (Translucent Warm Liquid Glass) ---- */
   .book-card {
     pointer-events: auto;
     width: 100%;
-    background: var(--page);
-    border: 1px solid rgba(255, 249, 236, 0.75);
-    border-radius: 18px;
+    background: linear-gradient(160deg, rgba(255, 252, 244, 0.8) 0%, rgba(252, 244, 225, 0.66) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    border-radius: 20px;
     padding: 8px 10px;
-    box-shadow: 0 10px 26px rgba(45, 26, 12, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 10px 28px rgba(84, 58, 28, 0.15), inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(22px) saturate(175%) brightness(1.04);
+    -webkit-backdrop-filter: blur(22px) saturate(175%) brightness(1.04);
   }
 
   /* 1-10 Number Category Bar */
@@ -576,10 +581,10 @@
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
     "papercraft/": "./papercraft/",
-    "papercraft/lib/paperkit-2d.js": "./papercraft/lib/paperkit-2d.js?v=20261210-8",
-    "papercraft/lib/paperkit-3d.js": "./papercraft/lib/paperkit-3d.js?v=20261210-8",
-    "papercraft/lib/paper-sound.js": "./papercraft/lib/paper-sound.js?v=20261210-8",
-    "papercraft/lib/paper-music.js": "./papercraft/lib/paper-music.js?v=20261210-8"
+    "papercraft/lib/paperkit-2d.js": "./papercraft/lib/paperkit-2d.js?v=20261210-9",
+    "papercraft/lib/paperkit-3d.js": "./papercraft/lib/paperkit-3d.js?v=20261210-9",
+    "papercraft/lib/paper-sound.js": "./papercraft/lib/paper-sound.js?v=20261210-9",
+    "papercraft/lib/paper-music.js": "./papercraft/lib/paper-music.js?v=20261210-9"
   }
 }</script>
 </head>
@@ -693,6 +698,6 @@
   </div>
 </div>
 
-<script type="module" src="./scene.js?v=20261210-8"></script>
+<script type="module" src="./scene.js?v=20261210-9"></script>
 </body>
 </html>

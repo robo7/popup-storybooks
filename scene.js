@@ -3,9 +3,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from './harness.js?v=20261210-8';
-import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261210-8';
-import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits } from './story.js?v=20261210-8';
+import { createHarness } from './harness.js?v=20261210-9';
+import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261210-9';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits } from './story.js?v=20261210-9';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
