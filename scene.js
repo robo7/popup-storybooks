@@ -40,11 +40,11 @@ const pathX = (z) => -3.5 + z * 0.45 + Math.sin(z * 0.14 + 0.8) * 3.1 + Math.sin
 const H = createHarness({
   ground: C.ground,
   stock: '#f6efe0',
-  bounds: { x0: -60, x1: 60, z0: -56, z1: 36 },
-  view: { pitch: 46, dist: 56, target: [0, 2.0, -3.5], fov: 26, closer: 1.02, subjectY: 0.1 },
-  subject: [0, 1.8, -3.2],
+  bounds: { x0: -78, x1: 78, z0: -92, z1: 42 },
+  view: { pitch: 22, dist: 36, target: [0, 2.3, -3.2], fov: 26, closer: 1.18, subjectY: 0.06 },
+  subject: [0, 2.3, -3.2],
   rotate: true,
-  testView: { dist: 28, target: [0, 2.0, -3.5] },
+  testView: { dist: 24, target: [0, 2.1, -3.3] },
   heroHeight: 3.6,
   autoOpen: false,
   flapVoicing: FLAP_PRESETS.soft,
@@ -53,27 +53,28 @@ const H = createHarness({
     keyIntensity: 3.0,
     keyDir: [-0.8, 0.95, 0.55],
     fill: '#f2dfc8',
-    fillIntensity: 0.78,
-    sky: '#fff2de',
+    fillIntensity: 0.82,
+    sky: '#fff3e0',
     ground: '#b8a380',
-    skyIntensity: 0.42,
+    skyIntensity: 0.44,
     leak: '#9d6334',
-    softness: 0.26,
-    maxPenumbra: 1.25,
+    softness: 0.24,
+    maxPenumbra: 1.2,
   },
   lens: {
-    haze: '#dfd0a8',
-    hazeStart: 36,
-    hazeEnd: 92,
-    hazeAmount: 0.28,
-    focusBand: 0.34,
+    haze: '#eae0c4',
+    hazeStart: 42,
+    hazeEnd: 115,
+    hazeAmount: 0.34,
+    focusBand: 0.44,
     ramp: 0.28,
-    maxBlur: 16,
+    maxBlur: 11,
     greenDesat: 0.2,
   },
 });
 
 const { flags, THREE } = H;
+H.scene.background = new THREE.Color('#eee6cf'); // soft morning cream paper sky above the distant hills
 let rnd = P2.rng(2026);
 const between = (a, b) => a + rnd() * (b - a);
 
@@ -481,13 +482,49 @@ if (flags.TEST) {
   const shroomMat = H.printed(shroomPts, shroomPaint);
   const [signPts, signPaint] = makeSignpostPiece();
 
-  // Back horizon layered hills (curved sails stepped in value)
+  // Back horizon layered hills (tall sweeping storybook hills for the eye-level pop-up stage view)
   sceneryHinges.push(
-    placeHillock(-24, -27, { w: 18, h: 8.0, n: 3, col: '#8aa488', yaw: 0.12 }),
-    placeHillock(-5, -29, { w: 20, h: 8.6, n: 3, col: '#839e80', yaw: -0.04 }),
-    placeHillock(15, -28, { w: 19, h: 7.8, n: 3, col: '#8ea889', yaw: -0.12 }),
-    placeHillock(32, -25, { w: 16, h: 7.0, n: 3, col: '#829c7e', yaw: -0.2 }),
+    placeHillock(-30, -32, { w: 28, h: 12.5, n: 3, col: '#8ca689', yaw: 0.12 }),
+    placeHillock(-8, -36, { w: 32, h: 14.2, n: 3, col: '#85a082', yaw: -0.04 }),
+    placeHillock(14, -34, { w: 30, h: 13.0, n: 3, col: '#90aa8b', yaw: -0.1 }),
+    placeHillock(36, -30, { w: 26, h: 11.5, n: 3, col: '#849e80', yaw: -0.18 }),
+    // Distant taller pastel range behind to soften the upper eye-level horizon on mobile portrait
+    placeHillock(-18, -50, { w: 42, h: 18.5, n: 2, col: '#9fb49a', yaw: 0.05 }),
+    placeHillock(18, -52, { w: 44, h: 19.5, n: 2, col: '#a4b79e', yaw: -0.06 }),
   );
+
+  // Floating cut-paper storybook clouds & warm paper sun above the far hills (visible in eye-level & portrait sky!)
+  const cloudPaint = (P) => {
+    P.gradient('#faf4e4', '#ece0c4', 0.35);
+    P.felt(0.7);
+    P.innerShade('#a89372', { alpha: 0.2, blurPx: 8 });
+  };
+  const cloudSpots = [
+    [-14, 15.5, -42, 9.5, 4.0],
+    [12, 16.8, -44, 10.5, 4.3],
+    [0, 19.2, -48, 8.2, 3.6],
+    [-26, 14.0, -40, 8.0, 3.5],
+    [27, 14.5, -40, 8.5, 3.6],
+  ];
+  cloudSpots.forEach(([cx, cy, cz, cw, ch], i) => {
+    const cPts = P2.roughen(P2.shape.cloud(P2.rng(700 + i), { w: cw, h: ch, puffs: 5 }), rnd);
+    const h = H.popup(cPts, cloudPaint, { x: cx, z: cz, yaw: 0, sway: 0.15 });
+    h.group.position.y = cy;
+    h.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    sceneryHinges.push(h);
+  });
+
+  // Warm cut-paper morning sun tucked softly behind the right hill
+  const sunPts = P2.shape.radial(P2.rng(777), { cx: 0, cy: 3.4, rx: 3.2, ry: 3.2, lobes: 12, depth: 0.14, wobble: 0.02 });
+  const sunPaint = (P) => {
+    P.gradient('#f4cc6a', '#e3a63e', 0.35);
+    P.felt(0.65);
+    P.layer((g) => P2.draw2.ell(g, 0, 3.4, 2.25, 2.25), '#f9df8e', { depth: 0.7 });
+  };
+  const sunH = H.popup(sunPts, sunPaint, { x: 19, z: -46, yaw: -0.08, sway: 0.08 });
+  sunH.group.position.y = 14.5;
+  sunH.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  sceneryHinges.push(sunH);
 
   // Two storybook folded cottages framing the meadow
   sceneryHinges.push(
@@ -568,14 +605,14 @@ if (flags.TEST) {
     H.popup(fencePts, null, { x: 8.6, z: -9.8, yaw: -0.18, scale: 0.92, materials: fenceMat }),
   );
 
-  // Foreground blurred framing (Law 6: big soft-blurred bushes & flower clumps overlapping the bottom edges!)
+  // Foreground blurred framing tucked at outer corners so center eye-level view stays 100% open
   const fgSpots = [
-    [-16.5, 9.2, 1.35], [-11.5, 10.6, 1.25], [11.5, 10.5, 1.25], [16.8, 9.0, 1.35],
-    [-21.5, 7.2, 1.3], [21.5, 7.2, 1.3],
+    [-16.5, 6.8, 1.15], [16.8, 6.8, 1.15],
+    [-21.5, 5.2, 1.2], [21.5, 5.2, 1.2],
   ];
   fgSpots.forEach(([fx, fz, sc], i) => {
     addBush(fx, fz, sc, i % 2 ? 0.12 : -0.12);
-    sceneryHinges.push(H.popup(flowerPts, null, { x: fx + (i < 2 ? 2.4 : -2.4), z: fz + 0.8, scale: sc * 0.95, sway: 0.5, materials: flowerMats[i % 2] }));
+    sceneryHinges.push(H.popup(flowerPts, null, { x: fx + (i % 2 === 0 ? 2.4 : -2.4), z: fz + 0.6, scale: sc * 0.9, sway: 0.5, materials: flowerMats[i % 2] }));
   });
 }
 
@@ -687,16 +724,17 @@ function setStage({ actors = [], operator = null, props = [] }, immediate = fals
 
   // Place & unfold incoming pieces with a calm storybook stagger
   const portrait = window.innerWidth < window.innerHeight;
-  const xTight = portrait && nextEntries.length >= 4 ? 0.8 : 1;
+  const xTight = portrait ? (nextEntries.length >= 6 ? 0.56 : (nextEntries.length >= 4 ? 0.68 : 0.78)) : 1;
   const baseDelay = immediate ? 0.05 : (outDelay > 0 ? 0.22 : 0.06);
   nextEntries.forEach(({ entry, x, z, yaw, scale }, i) => {
     const px = x * xTight;
+    const sc = portrait && nextEntries.length >= 6 && entry.kind === 'block' ? scale * 0.84 : scale;
     foldingOut.delete(entry);
     entry.hinge.group.visible = true;
     entry.hinge.group.position.x = px;
     entry.hinge.group.position.z = z;
     entry.hinge.group.rotation.y = yaw;
-    entry.node.scale.setScalar(scale);
+    entry.node.scale.setScalar(sc);
     entry.baseX = px;
     entry.baseZ = z;
     entry.glide = null;

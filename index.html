@@ -100,18 +100,18 @@
   /* ---- Bottom Storybook Sheet ---- */
   .book-card {
     pointer-events: auto;
-    width: min(880px, 100%);
+    width: min(820px, 100%);
     margin: 0 auto;
     background: var(--paper), var(--page);
     border-radius: 4px 6px 5px 7px;
     box-shadow: var(--cut), 2px 3px 0 var(--edge), var(--contact), var(--cast);
-    padding: 14px 20px 14px;
+    padding: 10px 16px 10px;
     position: relative;
   }
   .book-card::before {
     content: '';
     position: absolute;
-    inset: 6px;
+    inset: 5px;
     border: 1px solid rgba(74, 47, 29, 0.24);
     border-radius: 3px;
     pointer-events: none;
@@ -121,31 +121,33 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 6px;
-    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 4px;
+    flex-wrap: nowrap;
   }
   .head-left {
     display: flex;
     align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
   }
   .page-badge {
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.12em;
     color: var(--ink-soft);
+    white-space: nowrap;
   }
   .eq-pill {
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 700;
     font-style: italic;
     color: var(--accent);
     background: var(--paper), var(--page-hi);
-    padding: 3px 12px;
+    padding: 2px 10px;
     border-radius: 3px;
+    white-space: nowrap;
     box-shadow: inset 1px 1px 0 rgba(251, 245, 230, 0.8), 0 0 0 1px rgba(74, 47, 29, 0.45);
   }
 
@@ -395,45 +397,51 @@
 
   @media (max-width: 680px) {
     #ui-shell {
-      padding: calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+      padding: calc(6px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom));
     }
-    .top-bar { gap: 6px; }
+    .top-bar { gap: 5px; }
     .top-bar .tab-group {
       width: 100%;
-      gap: 6px;
+      gap: 5px;
     }
     .top-bar .btn {
       flex: 1 1 0;
-      padding: 8px 6px;
-      font-size: 11px;
+      padding: 6px 5px;
+      font-size: 10.5px;
       letter-spacing: 0.04em;
       white-space: nowrap;
       text-align: center;
     }
-    .book-card { padding: 11px 12px 10px; }
-    .story-head { margin-bottom: 4px; gap: 6px; }
-    .head-left { gap: 8px; }
-    .eq-pill { font-size: 16px; padding: 2px 9px; }
-    .story-body { gap: 10px; }
+    .book-card { padding: 8px 10px 8px; }
+    .story-head { margin-bottom: 3px; gap: 6px; }
+    .head-left { gap: 6px; flex-wrap: nowrap; }
+    .page-badge { font-size: 10px; letter-spacing: 0.06em; }
+    .star-pip { font-size: 14px; }
+    .star-row { gap: 2px; }
+    .eq-pill { font-size: 14px; padding: 1px 7px; }
+    .story-body { gap: 7px; }
     .story-copy { flex: 1 1 100%; min-width: 0; }
-    .page-title { font-size: 18px; }
-    .page-text { font-size: 15px; line-height: 1.35; }
+    .page-title { font-size: 16px; margin-bottom: 2px; }
+    .page-text { font-size: 13.5px; line-height: 1.3; }
+    .feedback-line { margin-top: 3px; font-size: 12.5px; min-height: 16px; }
     .nav-group { width: 100%; gap: 6px; }
     .nav-group .btn {
       flex: 1 1 0;
-      padding: 8px 6px;
-      font-size: 11px;
+      padding: 6px 5px;
+      font-size: 10.5px;
       letter-spacing: 0.04em;
       white-space: nowrap;
       text-align: center;
     }
     .choices-row { width: 100%; justify-content: center; gap: 8px; }
-    .choice-card { min-width: 72px; padding: 7px 10px; }
-    .choice-num { font-size: 24px; }
-    .story-nav { margin-top: 8px; padding-top: 7px; gap: 6px; }
-    .story-nav .btn { padding: 8px 11px; font-size: 11px; white-space: nowrap; }
-    .progress-track { margin: 7px 0 6px; }
-    .num-chip { width: 42px; height: 42px; font-size: 19px; }
+    .choice-card { min-width: 68px; padding: 5px 8px 6px; gap: 3px; }
+    .choice-num { font-size: 21px; }
+    .count-dot { width: 7px; height: 7px; }
+    .story-nav { margin-top: 6px; padding-top: 5px; gap: 6px; }
+    .story-nav .btn { padding: 6px 10px; font-size: 10.5px; white-space: nowrap; }
+    .pip { width: 9px; height: 9px; }
+    .progress-track { margin: 5px 0 4px; height: 5px; }
+    .num-chip { width: 38px; height: 38px; font-size: 17px; }
   }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./papercraft/" } }</script>
