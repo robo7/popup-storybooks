@@ -3,9 +3,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from './harness.js?v=20261210-7';
-import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261210-7';
-import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices } from './story.js?v=20261210-7';
+import { createHarness } from './harness.js?v=20261210-8';
+import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261210-8';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits } from './story.js?v=20261210-8';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
@@ -61,14 +61,17 @@ const H = createHarness({
     maxPenumbra: 1.2,
   },
   lens: {
-    haze: '#eae0c4',
-    hazeStart: 42,
-    hazeEnd: 115,
-    hazeAmount: 0.34,
-    focusBand: 0.44,
-    ramp: 0.28,
-    maxBlur: 11,
-    greenDesat: 0.2,
+    haze: '#efe7d2',
+    hazeStart: 12,
+    hazeEnd: 52,
+    hazeAmount: 0.46,
+    focusBand: 0.22,
+    ramp: 0.18,
+    maxBlur: 20,
+    farGain: 1.75,
+    nearGain: 0.9,
+    depthWeight: 0.95,
+    greenDesat: 0.26,
   },
 });
 
@@ -552,62 +555,51 @@ if (flags.TEST) {
   const nearPath = (x, z) => Math.abs(x - pathX(z)) < 2.2;
   const nearCottage = (x, z) => Math.hypot(x + 15.5, z + 14.5) < 5.0 || Math.hypot(x - 16.0, z + 15.0) < 5.0;
 
-  // Trees framing the clearing (left, back, right) — slotted full crosses
+  // Sparse trees framing only the far edges & distant backdrop so center stays calm and focused on the blocks
   const treeSpots = [
-    [-19, -9], [-14.5, -6], [-21, -2], [-18, 4], [-13.5, -20],
-    [-8, -15], [-2, -16.5], [5, -16], [10.5, -14.5], [14.5, -20],
-    [15.5, -6.5], [20, -9.5], [19.5, -1.5], [17.5, 4.5], [24, -4],
-    [-25, -15], [25, -15], [-9, -22], [3, -22], [19, -21], [-22, -20],
+    [-19, -11], [-15.5, -8.5], [-21.5, -2], [-18, 4], [-14, -22],
+    [15.5, -8.5], [20, -11], [20, -1.5], [17.5, 4.5], [14.5, -22],
+    [-25, -17], [25, -17], [-10, -26], [10, -26],
   ];
   treeSpots.forEach(([tx, tz], idx) => {
     const isPine = idx % 4 === 3;
     const spec = isPine ? pineSpec : treeSpecs[idx % treeSpecs.length];
     sceneryHinges.push(
       H.popup(spec.pts, null, {
-        x: tx + (rnd() - 0.5) * 1.4,
-        z: tz + (rnd() - 0.5) * 1.4,
+        x: tx + (rnd() - 0.5) * 1.2,
+        z: tz + (rnd() - 0.5) * 1.2,
         cross: true,
-        scale: between(0.86, 1.14),
+        scale: between(0.84, 1.08),
         sway: 0,
         materials: spec.mat,
       }),
     );
   });
 
-  // Cozy clusters of 4-6 different pieces around the meadow perimeter
+  // Minimal outer-perimeter greenery (center behind picnic mat kept clean & uncluttered so blocks stand out)
   const clusterSpots = [
-    [-13.5, -2.5], [-12.5, -10.0], [-6.5, -11.8], [0.5, -12.4], [7.8, -11.5],
-    [13.2, -9.5], [13.8, -2.0], [13.5, 3.8], [-14.8, 4.0], [-20.0, 1.5], [20.5, 1.2],
+    [-15.0, -3.5], [-14.0, -11.5],
+    [14.2, -11.0], [15.0, -3.0],
+    [-16.0, 4.2], [15.5, 4.0],
   ];
   clusterSpots.forEach(([cx, cz], ci) => {
-    const members = clusterLayout(cx, cz, { n: 5, size: 4.8, seed: 300 + ci * 17 });
+    const members = clusterLayout(cx, cz, { n: 3, size: 4.2, seed: 300 + ci * 17 });
     members.forEach((m, mi) => {
       if (inClearing(m.x, m.z) || nearPath(m.x, m.z) || nearCottage(m.x, m.z)) return;
       if (mi === 0) {
-        addBush(m.x, m.z, between(0.85, 1.1), m.yaw);
+        addBush(m.x, m.z, between(0.8, 1.0), m.yaw);
       } else if (mi === 1) {
-        sceneryHinges.push(H.popup(flowerPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.8, 1.05), sway: 0, materials: flowerMats[(ci + mi) % 2] }));
+        sceneryHinges.push(H.popup(flowerPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.75, 0.98), sway: 0, materials: flowerMats[(ci + mi) % 2] }));
         flowerAnchors.push([m.x, m.z]);
-      } else if (mi === 2) {
-        sceneryHinges.push(H.popup(rockPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.75, 1.05), materials: rockMat }));
-      } else if (mi === 3) {
-        sceneryHinges.push(H.popup(shroomPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.85, 1.1), materials: shroomMat }));
       } else {
-        sceneryHinges.push(H.popup(tuftPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.85, 1.15), sway: 0, materials: tuftMat }));
+        sceneryHinges.push(H.popup(tuftPts, null, { x: m.x, z: m.z, yaw: m.yaw, scale: between(0.8, 1.05), sway: 0, materials: tuftMat }));
       }
     });
   });
 
-  // Wooden picket fences tucked gently behind the picnic clearing
-  sceneryHinges.push(
-    H.popup(fencePts, null, { x: -8.5, z: -9.8, yaw: 0.16, scale: 0.92, materials: fenceMat }),
-    H.popup(fencePts, null, { x: 8.6, z: -9.8, yaw: -0.18, scale: 0.92, materials: fenceMat }),
-  );
-
   // Foreground blurred framing tucked at outer corners so center eye-level view stays 100% open
   const fgSpots = [
-    [-16.5, 6.8, 1.15], [16.8, 6.8, 1.15],
-    [-21.5, 5.2, 1.2], [21.5, 5.2, 1.2],
+    [-17.5, 6.8, 1.05], [17.8, 6.8, 1.05],
   ];
   fgSpots.forEach(([fx, fz, sc], i) => {
     addBush(fx, fz, sc, i % 2 ? 0.12 : -0.12);
@@ -847,10 +839,12 @@ const state = {
   lang: initialLang,      // 'en' | 'zh'
   mode: 'meet',           // 'meet' | 'practice'
   meetN: 1,
+  meetSplit: null,        // null (whole) | [a, b] (split combination a + b = meetN)
   // Practice sub-mode: 'quiz' (1-10 shape-matched) | 'custom' (Add & Subtract)
   practiceSub: 'quiz',
   practiceIndex: 0,
   practiceSolved: false,
+  practiceTopicsOpen: false,
   solvedIds: new Set(),
   autoNextTimer: null,
   // Custom Add & Subtract inside Practice
@@ -901,6 +895,7 @@ const ui = {
   // Meet 1-10 Panel
   meetPanel: document.getElementById('meet-panel'),
   meetEq: document.getElementById('meet-eq'),
+  meetSplits: document.getElementById('meet-splits'),
   meetCatStrip: document.getElementById('meet-cat-strip'),
   meetBtnPrev: document.getElementById('meet-btn-prev'),
   meetBtnNext: document.getElementById('meet-btn-next'),
@@ -911,6 +906,8 @@ const ui = {
   practiceEq: document.getElementById('practice-eq'),
   practiceQuizBox: document.getElementById('practice-quiz-box'),
   practiceCustomBox: document.getElementById('practice-custom-box'),
+  practiceTopicDrawer: document.getElementById('practice-topic-drawer'),
+  btnPracticeTopics: document.getElementById('btn-practice-topics'),
   practiceCatStrip: document.getElementById('practice-cat-strip'),
   practiceOpTag: document.getElementById('practice-op-tag'),
   practiceChoices: document.getElementById('practice-choices'),
@@ -1007,8 +1004,14 @@ function readCurrentStage() {
     for (const entry of activeStage) {
       if (entry.kind === 'block') triggerBlockHop(entry, 0);
     }
-    audio.chimeCount(state.meetN);
-    audio.speak(meetSpeakText(state.meetN));
+    if (state.meetSplit) {
+      const [a, b] = state.meetSplit;
+      audio.chimeDing();
+      audio.speak(t().meetSplitSpeak(state.meetN, a, b));
+    } else {
+      audio.chimeCount(state.meetN);
+      audio.speak(meetSpeakText(state.meetN));
+    }
   } else if (state.practiceSub === 'quiz') {
     const item = ALL_LESSONS[state.practiceIndex];
     audio.chimeDing();
@@ -1047,7 +1050,22 @@ buildCatStrip(ui.meetCatStrip, (num) => {
 });
 buildCatStrip(ui.practiceCatStrip, (num) => {
   clearAutoNext();
+  setPracticeTopicsOpen(false);
   renderPracticeItem((num - 1) * 4, { speak: true, immediate: true });
+});
+
+function setPracticeTopicsOpen(open) {
+  state.practiceTopicsOpen = Boolean(open);
+  if (ui.practiceTopicDrawer) ui.practiceTopicDrawer.hidden = !state.practiceTopicsOpen;
+  if (ui.btnPracticeTopics) {
+    ui.btnPracticeTopics.classList.toggle('open', state.practiceTopicsOpen);
+    ui.btnPracticeTopics.setAttribute('aria-expanded', String(state.practiceTopicsOpen));
+    ui.btnPracticeTopics.textContent = `${t().pickTopic} ${state.practiceTopicsOpen ? '▴' : '▾'}`;
+  }
+}
+
+ui.btnPracticeTopics?.addEventListener('click', () => {
+  setPracticeTopicsOpen(!state.practiceTopicsOpen);
 });
 
 function syncCatStrip(container, activeNum, showSolved = false) {
@@ -1095,6 +1113,7 @@ function applyStaticCopy() {
   if (ui.practiceTabQuiz) ui.practiceTabQuiz.textContent = c.practiceTabQuiz;
   if (ui.practiceTabCustom) ui.practiceTabCustom.textContent = c.practiceTabCustom;
   if (ui.practiceInlineNext) ui.practiceInlineNext.textContent = `${c.next} ›`;
+  setPracticeTopicsOpen(state.practiceTopicsOpen);
   syncSoundIcons();
   syncTapReadPill();
 }
@@ -1111,8 +1130,14 @@ function setLang(lang, { speakNow = false } = {}) {
   applyStaticCopy();
 
   if (state.mode === 'meet') {
-    ui.meetEq.textContent = `${state.meetN} · ${numWord(state.meetN)}`;
-    if (speakNow) audio.speak(meetSpeakText(state.meetN));
+    if (state.meetSplit) {
+      const [a, b] = state.meetSplit;
+      ui.meetEq.textContent = `${state.meetN} = ${a} + ${b}`;
+      if (speakNow) audio.speak(t().meetSplitSpeak(state.meetN, a, b));
+    } else {
+      ui.meetEq.textContent = `${state.meetN} · ${numWord(state.meetN)}`;
+      if (speakNow) audio.speak(meetSpeakText(state.meetN));
+    }
   } else if (state.practiceSub === 'quiz') {
     const lesson = ALL_LESSONS[state.practiceIndex];
     updateOpTag(ui.practiceOpTag, lesson.kind);
@@ -1144,37 +1169,100 @@ function renderDotsHtml(n, color) {
   return html + '</span>';
 }
 
-// ---- 9a. Meet 1-10 Mode ----
-function renderMeet(n, { speak = true, immediate = true } = {}) {
+// ---- 9a. Meet 1-10 Mode (Whole block + all possible a + b split/morph combinations) ----
+function renderMeetSplitBar(n) {
+  if (!ui.meetSplits) return;
+  const splits = getNumberSplits(n);
+  if (!splits.length) {
+    ui.meetSplits.hidden = true;
+    ui.meetSplits.innerHTML = '';
+    return;
+  }
+  ui.meetSplits.hidden = false;
+  ui.meetSplits.innerHTML = '';
+
+  const wholeBtn = document.createElement('button');
+  wholeBtn.type = 'button';
+  wholeBtn.className = `split-chip ${state.meetSplit === null ? 'active' : ''}`;
+  wholeBtn.textContent = String(n);
+  wholeBtn.addEventListener('click', () => {
+    renderMeet(n, { split: null, speak: true, immediate: true });
+  });
+  ui.meetSplits.appendChild(wholeBtn);
+
+  splits.forEach(([a, b]) => {
+    const active = Boolean(state.meetSplit && state.meetSplit[0] === a && state.meetSplit[1] === b);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `split-chip ${active ? 'active' : ''}`;
+    btn.textContent = `${a} + ${b}`;
+    btn.addEventListener('click', () => {
+      renderMeet(n, { split: [a, b], speak: true, immediate: true });
+    });
+    ui.meetSplits.appendChild(btn);
+  });
+}
+
+function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
   state.meetN = Math.max(1, Math.min(10, n));
-  ui.meetEq.textContent = `${state.meetN} · ${numWord(state.meetN)}`;
+  state.meetSplit = Array.isArray(split) ? split : null;
   syncCatStrip(ui.meetCatStrip, state.meetN, false);
+  renderMeetSplitBar(state.meetN);
   if (ui.meetBtnPrev) ui.meetBtnPrev.disabled = state.meetN <= 1;
   if (ui.meetBtnNext) ui.meetBtnNext.disabled = state.meetN >= 10;
 
-  setStage({
-    actors: [{ n: state.meetN, x: 0, z: -3.5, scale: blockScale(state.meetN) }],
-    props: [],
-  }, immediate);
-  for (const entry of activeStage) {
-    if (entry.kind === 'block') triggerBlockHop(entry, 0.25);
-  }
-  if (speak) {
-    audio.chimeCount(state.meetN);
-    audio.speak(meetSpeakText(state.meetN));
+  if (state.meetSplit) {
+    const [a, b] = state.meetSplit;
+    ui.meetEq.textContent = `${state.meetN} = ${a} + ${b}`;
+    const leftW = BLOCK_SPECS[a].cols * 1.4;
+    const rightW = BLOCK_SPECS[b].cols * 1.4;
+    setStage({
+      actors: [
+        { n: a, x: -(2.5 + leftW * 0.68), z: -3.4, scale: blockScale(a) },
+        { n: b, x: 2.5 + rightW * 0.68, z: -3.4, scale: blockScale(b) },
+      ],
+      operator: { sym: '+', x: 0, z: -3.2 },
+      props: [],
+    }, immediate);
+    let delay = 0.22;
+    for (const entry of activeStage) {
+      if (entry.kind === 'block') {
+        triggerBlockHop(entry, delay);
+        delay += 0.14;
+      }
+    }
+    if (speak) {
+      audio.chimeDing();
+      audio.speak(t().meetSplitSpeak(state.meetN, a, b));
+    }
+  } else {
+    ui.meetEq.textContent = `${state.meetN} · ${numWord(state.meetN)}`;
+    setStage({
+      actors: [{ n: state.meetN, x: 0, z: -3.5, scale: blockScale(state.meetN) }],
+      props: [],
+    }, immediate);
+    for (const entry of activeStage) {
+      if (entry.kind === 'block') triggerBlockHop(entry, 0.25);
+    }
+    if (speak) {
+      audio.chimeCount(state.meetN);
+      audio.speak(meetSpeakText(state.meetN));
+    }
   }
 }
 
 // ---- 9b. Practice Mode (Sub 1: 1-10 Quizzes | Sub 2: Custom Add & Subtract) ----
 function renderPracticeItem(idx, { speak = true, immediate = false } = {}) {
   clearAutoNext();
+  setPracticeTopicsOpen(false);
   state.practiceIndex = Math.max(0, Math.min(ALL_LESSONS.length - 1, idx));
   const item = ALL_LESSONS[state.practiceIndex];
   state.practiceSolved = state.solvedIds.has(item.id);
 
   ui.practiceEq.textContent = state.practiceSolved ? item.solvedEq : item.questionEq;
   updateOpTag(ui.practiceOpTag, item.kind);
-  syncCatStrip(ui.practiceCatStrip, item.group, true);
+  // Pass -1 as activeNum so the topic picker NEVER highlights/spoils the current answer number
+  syncCatStrip(ui.practiceCatStrip, -1, true);
 
   const baseIdx = (item.group - 1) * 4;
   ui.practiceDots.innerHTML = [0, 1, 2, 3].map((slot) => {
@@ -1187,7 +1275,8 @@ function renderPracticeItem(idx, { speak = true, immediate = false } = {}) {
   });
 
   ui.practiceChoices.innerHTML = '';
-  item.choices.forEach((num) => {
+  const choices = makeChoices(item.answer);
+  choices.forEach((num) => {
     const spec = BLOCK_SPECS[num];
     const col = num === 10 ? '#cc4b37' : spec.color;
     const btn = document.createElement('button');
@@ -1237,7 +1326,7 @@ function solvePracticeItem(num, btnEl = null) {
   const item = ALL_LESSONS[state.practiceIndex];
   state.practiceSolved = true;
   state.solvedIds.add(item.id);
-  syncCatStrip(ui.practiceCatStrip, item.group, true);
+  syncCatStrip(ui.practiceCatStrip, -1, true);
 
   if (btnEl) btnEl.classList.add('correct');
   ui.practiceChoices.querySelectorAll('.choice-card').forEach((el) => {
@@ -1335,6 +1424,7 @@ function renderCustomMath({ speak = true, immediate = true } = {}) {
 
 function switchPracticeSub(sub) {
   clearAutoNext();
+  setPracticeTopicsOpen(false);
   state.practiceSub = sub;
   ui.practiceTabQuiz.classList.toggle('active', sub === 'quiz');
   ui.practiceTabCustom.classList.toggle('active', sub === 'custom');

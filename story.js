@@ -3,6 +3,7 @@
 
 export const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 export const NUMBER_WORDS_ZH = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+let _lastAnswerSlot = -1;
 
 function enBlocks(n) {
   return `${NUMBER_WORDS[n]} ${n === 1 ? 'block' : 'blocks'}`;
@@ -25,6 +26,7 @@ export const UI_COPY = {
     tapToRead: 'Tap to Read',
     practiceTabQuiz: '1–10 Quizzes',
     practiceTabCustom: 'Add & Subtract',
+    pickTopic: '1–10',
     prev: 'Back',
     next: 'Next',
     addTag: 'Add',
@@ -36,8 +38,9 @@ export const UI_COPY = {
     playTryAgainSpeak: 'Try another card!',
     practiceHintSub: (a, b) => `Start with ${enBlocks(a)} and minus ${enBlocks(b)}.`,
     practiceHintAdd: 'Tap the blocks to count them!',
-    meetSpeak: (n, seq) => `${enBlocks(n)}! ${seq}.`,
-    countSpeak: (n, seq) => `${seq}! ${enBlocks(n)}!`,
+    meetSpeak: (n, seq) => `${seq}! I am ${NUMBER_WORDS[n]}!`,
+    meetSplitSpeak: (n, a, b) => `${NUMBER_WORDS[n]} equals ${NUMBER_WORDS[a]} plus ${NUMBER_WORDS[b]}! ${enBlocks(a)} and ${enBlocks(b)}!`,
+    countSpeak: (n, seq) => `${seq}! I am ${NUMBER_WORDS[n]}!`,
   },
   zh: {
     pageTitle: '数字草坪 — 1–10 立体书启蒙',
@@ -51,6 +54,7 @@ export const UI_COPY = {
     tapToRead: '点我朗读',
     practiceTabQuiz: '1–10 练习',
     practiceTabCustom: '自由加减',
+    pickTopic: '选题',
     prev: '上一题',
     next: '下一题',
     addTag: '加法',
@@ -62,8 +66,9 @@ export const UI_COPY = {
     playTryAgainSpeak: '再试一张卡片吧！',
     practiceHintSub: (a, b) => `从${zhBlocks(a)}里减掉${zhBlocks(b)}。`,
     practiceHintAdd: '点方块一起数一数！',
-    meetSpeak: (n, seq) => `${zhBlocks(n)}！${seq}。`,
-    countSpeak: (n, seq) => `${seq}！${zhBlocks(n)}！`,
+    meetSpeak: (n, seq) => `${seq}！我是${NUMBER_WORDS_ZH[n]}！`,
+    meetSplitSpeak: (n, a, b) => `${NUMBER_WORDS_ZH[n]}可以分成${NUMBER_WORDS_ZH[a]}加${NUMBER_WORDS_ZH[b]}！${zhBlocks(a)}和${zhBlocks(b)}！`,
+    countSpeak: (n, seq) => `${seq}！我是${NUMBER_WORDS_ZH[n]}！`,
   },
 };
 
@@ -518,14 +523,43 @@ export class StoryAudio {
   }
 }
 
-/** Generate 3 friendly distinct multiple-choice answers in [1..10] containing the exact answer. */
-export function makeChoices(answer) {
-  const set = new Set([answer]);
-  const candidates = [answer - 1, answer + 1, answer - 2, answer + 2, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    .filter((v) => v >= 1 && v <= 10 && v !== answer);
-  for (const c of candidates) {
-    if (set.size >= 3) break;
-    set.add(c);
+/** All unique positive two-part decompositions a + b = n (1 <= a <= b). */
+export function getNumberSplits(n) {
+  const splits = [];
+  for (let a = 1; a <= Math.floor(n / 2); a++) {
+    splits.push([a, n - a]);
   }
-  return Array.from(set).sort((a, b) => a - b);
+  return splits;
+}
+
+/**
+ * Generate 3 distinct friendly choices in [1..10] containing `answer`, with the correct
+ * answer distributed across Left (0), Middle (1), and Right (2) — never stuck in the middle.
+ */
+export function makeChoices(answer) {
+  const near = [answer - 2, answer - 1, answer + 1, answer + 2, answer - 3, answer + 3]
+    .filter((v) => v >= 1 && v <= 10 && v !== answer);
+  const fallback = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    .filter((v) => v !== answer && !near.includes(v));
+
+  // Shuffle near distractors so distractor pairs vary cleanly
+  for (let i = near.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [near[i], near[j]] = [near[j], near[i]];
+  }
+  const pool = [...near, ...fallback];
+  const distractors = [pool[0], pool[1]];
+
+  // Pick a target slot in {0, 1, 2} avoiding immediate repetition of the same position
+  const slots = [0, 1, 2].filter((s) => s !== _lastAnswerSlot);
+  const targetSlot = slots[Math.floor(Math.random() * slots.length)];
+  _lastAnswerSlot = targetSlot;
+
+  const out = [];
+  let di = 0;
+  for (let s = 0; s < 3; s++) {
+    if (s === targetSlot) out.push(answer);
+    else out.push(distractors[di++]);
+  }
+  return out;
 }

@@ -148,13 +148,13 @@
     color: #fffdf8;
   }
 
-  /* ---- Bottom Area: Floating Animated Finger "Tap to Read" + Minimal Bottom Card ---- */
+  /* ---- Bottom Area: Floating Animated Finger "Tap to Read" + Compact Bottom Card ---- */
   .bottom-stack {
-    width: min(500px, 100%);
+    width: min(440px, 100%);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     pointer-events: none;
   }
 
@@ -162,16 +162,16 @@
     pointer-events: auto;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 7px 14px 7px 11px;
-    min-height: 36px;
+    gap: 6px;
+    padding: 5px 12px 5px 9px;
+    min-height: 32px;
     border-radius: 999px;
     border: 1px solid rgba(255, 246, 224, 0.72);
     background: rgba(251, 246, 234, 0.92);
     color: var(--ink);
-    font: 700 13px/1 var(--font-ui);
+    font: 700 12px/1 var(--font-ui);
     cursor: pointer;
-    box-shadow: 0 8px 22px rgba(45, 26, 12, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    box-shadow: 0 6px 18px rgba(45, 26, 12, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     transition: transform 0.12s ease, background-color 0.16s ease;
@@ -188,15 +188,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 17px;
+    height: 17px;
     animation: fingerTap 1.35s ease-in-out infinite;
     transform-origin: 50% 80%;
   }
   @keyframes fingerTap {
     0%, 100% { transform: translateY(0) scale(1); }
-    40% { transform: translateY(-3px) scale(1.06); }
-    58% { transform: translateY(2px) scale(0.94); }
+    40% { transform: translateY(-2.5px) scale(1.06); }
+    58% { transform: translateY(1.5px) scale(0.94); }
     72% { transform: translateY(-1px) scale(1.02); }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -209,9 +209,9 @@
     width: 100%;
     background: var(--page);
     border: 1px solid rgba(255, 249, 236, 0.75);
-    border-radius: 22px;
-    padding: 10px 12px;
-    box-shadow: 0 12px 32px rgba(45, 26, 12, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    border-radius: 18px;
+    padding: 8px 10px;
+    box-shadow: 0 10px 26px rgba(45, 26, 12, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.75);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
@@ -222,17 +222,17 @@
     grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 4px;
   }
-  .cat-strip.spaced { margin-bottom: 9px; }
+  .cat-strip.spaced { margin-bottom: 7px; }
 
   .cat-num {
     position: relative;
     border: 1.5px solid rgba(60, 37, 22, 0.14);
     background: var(--core);
     color: var(--chip-col, var(--ink));
-    font: 700 14px/1 var(--font-serif);
-    height: 34px;
+    font: 700 13px/1 var(--font-serif);
+    height: 30px;
     padding: 0;
-    border-radius: 10px;
+    border-radius: 9px;
     cursor: pointer;
     font-variant-numeric: tabular-nums;
     transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
@@ -242,13 +242,13 @@
     background: var(--chip-col, var(--accent));
     color: #fffdf8;
     border-color: transparent;
-    box-shadow: 0 2px 8px rgba(45, 26, 12, 0.22);
+    box-shadow: 0 2px 6px rgba(45, 26, 12, 0.2);
   }
   .cat-num.done::after {
     content: '';
     position: absolute;
-    top: 3px;
-    right: 3px;
+    top: 2px;
+    right: 2px;
     width: 5px;
     height: 5px;
     border-radius: 50%;
@@ -256,13 +256,65 @@
   }
   .cat-num.active.done::after { background: #d8f8d6; }
 
-  /* Meet 1-10 Header Row */
+  /* Meet 1-10 Header & Morph Split Row */
   .meet-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 9px;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+  .split-strip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-bottom: 7px;
+  }
+  .split-strip[hidden] { display: none; }
+  .split-chip {
+    border: 1px solid rgba(60, 37, 22, 0.16);
+    background: var(--core);
+    color: var(--ink);
+    font: 700 12px/1 var(--font-serif);
+    padding: 5px 9px;
+    min-height: 26px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease;
+  }
+  .split-chip:active { transform: scale(0.94); }
+  .split-chip.active {
+    background: var(--accent);
+    border-color: transparent;
+    color: #fffdf8;
+    box-shadow: 0 2px 6px rgba(188, 75, 52, 0.24);
+  }
+
+  /* Collapsible Practice 1-10 Topic Picker (hidden during quiz so answer is never spoiled) */
+  .topic-drawer {
+    margin-bottom: 7px;
+    padding: 6px;
+    border-radius: 12px;
+    background: rgba(60, 37, 22, 0.06);
+  }
+  .topic-drawer[hidden] { display: none; }
+  .topic-toggle {
+    border: 1px solid rgba(60, 37, 22, 0.16);
+    background: var(--core);
+    color: var(--ink-soft);
+    font: 700 11px/1 var(--font-ui);
+    padding: 4px 8px;
+    min-height: 24px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .topic-toggle.open {
+    background: rgba(60, 37, 22, 0.12);
+    color: var(--ink);
   }
 
   /* Compact Equation + Controls Row */
@@ -270,22 +322,22 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
   }
   .eq-left {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
   }
   .eq-pill {
     font-family: var(--font-serif);
-    font-size: 20px;
+    font-size: 17px;
     font-weight: 700;
     color: var(--accent);
     background: var(--core);
     border: 1px solid rgba(188, 75, 52, 0.22);
-    padding: 3px 12px;
+    padding: 2px 10px;
     border-radius: 999px;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -305,16 +357,16 @@
   .slot-controls {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }
   .slot-dots {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }
   .pip {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     padding: 0;
     border-radius: 50%;
     border: 0;
@@ -329,9 +381,9 @@
     border: 1px solid rgba(60, 37, 22, 0.15);
     background: var(--core);
     color: var(--ink);
-    font: 700 12.5px/1 var(--font-ui);
-    padding: 8px 12px;
-    min-height: 34px;
+    font: 700 12px/1 var(--font-ui);
+    padding: 6px 10px;
+    min-height: 28px;
     border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
@@ -340,12 +392,12 @@
   .btn:active:not(:disabled) { transform: scale(0.96); }
   .btn:disabled { opacity: 0.36; cursor: default; }
   .btn.icon-btn {
-    width: 34px;
+    width: 28px;
     padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 15px;
   }
 
   /* Practice Answer Row (Equal-height Choices + Inline Next Button) */
@@ -353,14 +405,14 @@
     display: flex;
     align-items: stretch;
     justify-content: center;
-    gap: 8px;
-    margin-top: 9px;
+    gap: 7px;
+    margin-top: 7px;
   }
   .choices-row {
     display: flex;
     align-items: stretch;
     justify-content: center;
-    gap: 8px;
+    gap: 7px;
     flex: 1 1 auto;
   }
   .choice-card {
@@ -368,17 +420,17 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     flex: 1 1 0;
-    max-width: 104px;
-    min-width: 64px;
-    min-height: 62px;
-    padding: 6px 8px;
-    border-radius: 15px;
+    max-width: 96px;
+    min-width: 58px;
+    min-height: 52px;
+    padding: 5px 6px;
+    border-radius: 13px;
     border: 1.5px solid rgba(60, 37, 22, 0.16);
     background: var(--core);
     cursor: pointer;
-    box-shadow: 0 2px 6px rgba(60, 37, 22, 0.08);
+    box-shadow: 0 2px 5px rgba(60, 37, 22, 0.08);
     transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
   }
   .choice-card:active { transform: scale(0.95); }
@@ -394,7 +446,7 @@
   }
   .choice-num {
     font-family: var(--font-serif);
-    font-size: 22px;
+    font-size: 19px;
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -404,13 +456,13 @@
     flex-wrap: wrap;
     justify-content: center;
     align-content: center;
-    gap: 3px;
-    max-width: 48px;
-    min-height: 16px;
+    gap: 2.5px;
+    max-width: 44px;
+    min-height: 14px;
   }
   .count-dot {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
   }
 
@@ -418,12 +470,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0 14px;
-    border-radius: 15px;
+    padding: 0 12px;
+    border-radius: 13px;
     border: 0;
     background: var(--accent-green);
     color: #fffdf8;
-    font: 700 13px/1.2 var(--font-ui);
+    font: 700 12.5px/1.2 var(--font-ui);
     cursor: pointer;
     white-space: nowrap;
     box-shadow: 0 3px 10px rgba(70, 120, 65, 0.28);
@@ -437,13 +489,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: 6px;
+    margin-bottom: 6px;
   }
   .sub-seg {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 2px;
     background: rgba(60, 37, 22, 0.08);
     border-radius: 999px;
     padding: 2px;
@@ -452,9 +504,9 @@
     border: 0;
     background: transparent;
     color: var(--ink-soft);
-    font: 700 12px/1 var(--font-ui);
-    padding: 7px 11px;
-    min-height: 28px;
+    font: 700 11.5px/1 var(--font-ui);
+    padding: 6px 10px;
+    min-height: 26px;
     border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
@@ -470,13 +522,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    margin-bottom: 9px;
+    gap: 7px;
+    margin-bottom: 7px;
   }
   .stepper {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     background: var(--core);
     border: 1px solid rgba(60, 37, 22, 0.16);
     border-radius: 999px;
@@ -486,10 +538,10 @@
     border: 0;
     background: rgba(60, 37, 22, 0.08);
     color: var(--ink);
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
-    font: 700 16px/1 var(--font-ui);
+    font: 700 15px/1 var(--font-ui);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -498,13 +550,13 @@
   .op-toggle {
     background: var(--accent);
     color: #fffaf0;
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
   }
   .step-val {
-    min-width: 22px;
+    min-width: 20px;
     text-align: center;
-    font: 700 16px/1 var(--font-serif);
+    font: 700 15px/1 var(--font-serif);
     font-variant-numeric: tabular-nums;
   }
 
@@ -513,21 +565,21 @@
     .corner-pill.speaker { width: 36px; }
     .dynamic-island { padding: 3px; gap: 2px; max-width: calc(100% - 82px); }
     .island-btn { font-size: 11.5px; padding: 7px 8px; min-height: 28px; }
-    .book-card { border-radius: 20px; padding: 9px 10px; }
-    .cat-num { height: 32px; font-size: 13px; border-radius: 9px; }
-    .eq-pill { font-size: 18px; padding: 2px 10px; }
-    .choice-card { min-height: 60px; min-width: 56px; padding: 5px 6px; }
-    .choice-num { font-size: 20px; }
+    .book-card { border-radius: 16px; padding: 7px 9px; }
+    .cat-num { height: 28px; font-size: 12.5px; border-radius: 8px; }
+    .eq-pill { font-size: 16px; padding: 2px 9px; }
+    .choice-card { min-height: 50px; min-width: 52px; padding: 4px 5px; }
+    .choice-num { font-size: 18px; }
   }
 </style>
 <script type="importmap">{
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
     "papercraft/": "./papercraft/",
-    "papercraft/lib/paperkit-2d.js": "./papercraft/lib/paperkit-2d.js?v=20261210-7",
-    "papercraft/lib/paperkit-3d.js": "./papercraft/lib/paperkit-3d.js?v=20261210-7",
-    "papercraft/lib/paper-sound.js": "./papercraft/lib/paper-sound.js?v=20261210-7",
-    "papercraft/lib/paper-music.js": "./papercraft/lib/paper-music.js?v=20261210-7"
+    "papercraft/lib/paperkit-2d.js": "./papercraft/lib/paperkit-2d.js?v=20261210-8",
+    "papercraft/lib/paperkit-3d.js": "./papercraft/lib/paperkit-3d.js?v=20261210-8",
+    "papercraft/lib/paper-sound.js": "./papercraft/lib/paper-sound.js?v=20261210-8",
+    "papercraft/lib/paper-music.js": "./papercraft/lib/paper-music.js?v=20261210-8"
   }
 }</script>
 </head>
@@ -574,7 +626,7 @@
     </button>
 
     <main class="book-card">
-      <!-- Mode 1: Meet 1-10 -->
+      <!-- Mode 1: Meet 1-10 (with all split/morph combinations) -->
       <section id="meet-panel">
         <div class="meet-head">
           <span id="meet-eq" class="eq-pill">1 · One</span>
@@ -583,6 +635,7 @@
             <button id="meet-btn-next" class="btn icon-btn" type="button" aria-label="Next">›</button>
           </div>
         </div>
+        <div id="meet-splits" class="split-strip" aria-label="Number combinations" hidden></div>
         <div id="meet-cat-strip" class="cat-strip" aria-label="Meet 1 to 10"></div>
       </section>
 
@@ -598,10 +651,13 @@
 
         <!-- Sub 1: 1-10 Shape-Matched Quizzes -->
         <div id="practice-quiz-box">
-          <div id="practice-cat-strip" class="cat-strip spaced" aria-label="Practice 1 to 10"></div>
+          <div id="practice-topic-drawer" class="topic-drawer" hidden>
+            <div id="practice-cat-strip" class="cat-strip" aria-label="Practice 1 to 10"></div>
+          </div>
           <div class="eq-row">
             <div class="eq-left">
               <span id="practice-op-tag" class="op-tag is-add">Add</span>
+              <button id="btn-practice-topics" class="topic-toggle" type="button" aria-expanded="false">1–10 ▾</button>
             </div>
             <div class="slot-controls">
               <button id="practice-btn-prev" class="btn icon-btn" type="button" aria-label="Previous">‹</button>
@@ -637,6 +693,6 @@
   </div>
 </div>
 
-<script type="module" src="./scene.js?v=20261210-7"></script>
+<script type="module" src="./scene.js?v=20261210-8"></script>
 </body>
 </html>
