@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Number Meadow — Pop-Up Counting Storybook</title>
 <link rel="icon" href="data:,">
 <style>
@@ -214,6 +214,7 @@
     font-weight: 700;
     color: var(--accent-green);
   }
+  .feedback-line:empty { display: none; }
 
   /* ---- Big tactile Number Choice Cards (numeral + counting dots) ---- */
   .choices-row {
@@ -393,12 +394,46 @@
   }
 
   @media (max-width: 680px) {
-    #ui-shell { padding: 8px 10px 10px; }
-    .book-card { padding: 11px 12px; }
+    #ui-shell {
+      padding: calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+    }
+    .top-bar { gap: 6px; }
+    .top-bar .tab-group {
+      width: 100%;
+      gap: 6px;
+    }
+    .top-bar .btn {
+      flex: 1 1 0;
+      padding: 8px 6px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      text-align: center;
+    }
+    .book-card { padding: 11px 12px 10px; }
+    .story-head { margin-bottom: 4px; gap: 6px; }
+    .head-left { gap: 8px; }
+    .eq-pill { font-size: 16px; padding: 2px 9px; }
+    .story-body { gap: 10px; }
+    .story-copy { flex: 1 1 100%; min-width: 0; }
     .page-title { font-size: 18px; }
-    .page-text { font-size: 15px; }
-    .choice-card { min-width: 64px; padding: 6px 8px; }
+    .page-text { font-size: 15px; line-height: 1.35; }
+    .nav-group { width: 100%; gap: 6px; }
+    .nav-group .btn {
+      flex: 1 1 0;
+      padding: 8px 6px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      text-align: center;
+    }
+    .choices-row { width: 100%; justify-content: center; gap: 8px; }
+    .choice-card { min-width: 72px; padding: 7px 10px; }
     .choice-num { font-size: 24px; }
+    .story-nav { margin-top: 8px; padding-top: 7px; gap: 6px; }
+    .story-nav .btn { padding: 8px 11px; font-size: 11px; white-space: nowrap; }
+    .progress-track { margin: 7px 0 6px; }
+    .num-chip { width: 42px; height: 42px; font-size: 19px; }
   }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./papercraft/" } }</script>

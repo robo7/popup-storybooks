@@ -41,7 +41,9 @@ const H = createHarness({
   ground: C.ground,
   stock: '#f6efe0',
   bounds: { x0: -60, x1: 60, z0: -56, z1: 36 },
-  view: { pitch: 46, dist: 56, target: [0, 2.0, -3.5], fov: 26 },
+  view: { pitch: 46, dist: 56, target: [0, 2.0, -3.5], fov: 26, closer: 1.02, subjectY: 0.1 },
+  subject: [0, 1.8, -3.2],
+  rotate: true,
   testView: { dist: 28, target: [0, 2.0, -3.5] },
   heroHeight: 3.6,
   autoOpen: false,
@@ -684,15 +686,18 @@ function setStage({ actors = [], operator = null, props = [] }, immediate = fals
   activeStage.clear();
 
   // Place & unfold incoming pieces with a calm storybook stagger
+  const portrait = window.innerWidth < window.innerHeight;
+  const xTight = portrait && nextEntries.length >= 4 ? 0.8 : 1;
   const baseDelay = immediate ? 0.05 : (outDelay > 0 ? 0.22 : 0.06);
   nextEntries.forEach(({ entry, x, z, yaw, scale }, i) => {
+    const px = x * xTight;
     foldingOut.delete(entry);
     entry.hinge.group.visible = true;
-    entry.hinge.group.position.x = x;
+    entry.hinge.group.position.x = px;
     entry.hinge.group.position.z = z;
     entry.hinge.group.rotation.y = yaw;
     entry.node.scale.setScalar(scale);
-    entry.baseX = x;
+    entry.baseX = px;
     entry.baseZ = z;
     entry.glide = null;
     H.fold(entry.hinge, true, baseDelay + i * 0.09);
