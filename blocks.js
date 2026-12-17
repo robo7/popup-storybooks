@@ -1,6 +1,7 @@
 // blocks.js — Handcrafted 3D folded-paper Number Blocks (1-10), math operators, and story props.
 // Built strictly with papercraft material laws: matte cardstock prisms, layered collage prints (P.layer),
 // visible unit-block seams for 1-to-1 counting, lit-side cut edges, and zero z-fighting.
+import * as THREE from 'three';
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, prismFold, layeredCard } from 'papercraft/lib/paperkit-3d.js';
 
@@ -346,6 +347,74 @@ function makeAccessoryCard(n, paper, seed) {
   return null;
 }
 
+// Reuse a single, transparent sheet on the front of each counting character.
+// Only repaint on a new beat; the underlying paper, face and shadows stay intact.
+function countingSheet(prism, cols, rows) {
+  const cell = 96;
+  const canvas = document.createElement('canvas');
+  canvas.width = cols * cell;
+  canvas.height = rows * cell;
+  const g = canvas.getContext('2d');
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sheet = new THREE.Mesh(
+    new THREE.PlaneGeometry(cols * UNIT, rows * UNIT),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }),
+  );
+  sheet.position.set(0, rows * UNIT / 2, DEPTH / 2 + 0.065);
+  sheet.raycast = () => {}; // taps still belong to the paper character
+  prism.add(sheet);
+  let hold = 0;
+  function paint(count) {
+    sheet.visible = count > 0;
+    sheet.material.opacity = 1;
+    hold = count === cols * rows ? 1.7 : 0;
+    if (!sheet.visible) return;
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    for (let k = 0; k < count; k++) {
+      // The first square is at the lower left. Finish a row before moving up.
+      const x = (k % cols) * cell;
+      const y = (rows - 1 - Math.floor(k / cols)) * cell;
+      const current = k === count - 1;
+      g.beginPath();
+      g.roundRect(x + 6, y + 6, cell - 12, cell - 12, 10);
+      // Keep the eyes readable on the last row, even on the one-cell figure.
+      const alpha = y === 0 ? 0.025 : current ? 0.18 : 0.07;
+      g.fillStyle = `rgba(255,233,120,${alpha})`;
+      g.fill();
+      g.lineWidth = 8;
+      g.strokeStyle = '#dd8a23';
+      g.stroke();
+      g.lineWidth = current ? 5 : 3;
+      g.strokeStyle = current ? '#fffcec' : '#ffec9d';
+      g.stroke();
+      // A tiny cut-paper twinkle marks the newest square without hiding the face.
+      if (current) {
+        g.beginPath();
+        const cx = x + 14, cy = y + 14;
+        g.moveTo(cx, cy - 13);
+        for (const [dx, dy] of [[4,-4],[13,0],[4,4],[0,13],[-4,4],[-13,0],[-4,-4]]) {
+          g.lineTo(cx + dx, cy + dy);
+        }
+        g.closePath();
+        g.lineWidth = 2;
+        g.strokeStyle = '#d48016';
+        g.stroke();
+        g.fillStyle = '#fffef0';
+        g.fill();
+      }
+    }
+    texture.needsUpdate = true;
+  }
+  function update(dt) {
+    if (!hold) return;
+    hold = Math.max(0, hold - dt);
+    sheet.material.opacity = Math.min(1, hold / 0.45);
+    sheet.visible = hold > 0;
+  }
+  return { paint, update };
+}
+
 /**
  * Create a complete 3D folded-paper Number Block (1..10) ready to place via H.popup(null, null, { node, height }).
  * Includes interactive metadata (userData.numberValue, userData.hopPhase) for tap-to-count animations!
@@ -428,6 +497,12 @@ export function createNumberBlock(n, paper, seed = 100) {
     rightArm.scale.setScalar(ak);
   };
   wrapper.userData.follow(1);
+  let lights;
+  wrapper.userData.lightCells = (count) => {
+    if (!lights && count > 0) lights = countingSheet(prism, spec.cols, spec.rows);
+    lights?.paint(Math.min(n, count));
+  };
+  wrapper.userData.updateLights = (dt) => lights?.update(dt);
   wrapper.userData.prism = prism;
   wrapper.userData.leftArm = leftArm;
   wrapper.userData.rightArm = rightArm;

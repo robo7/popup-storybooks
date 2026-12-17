@@ -5,12 +5,9 @@ export const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', '
 export const NUMBER_WORDS_ZH = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 let _lastAnswerSlot = -1;
 
-function enBlocks(n) {
-  return `${NUMBER_WORDS[n]} ${n === 1 ? 'block' : 'blocks'}`;
-}
-
-function zhBlocks(n) {
-  return `${n === 2 ? '两' : NUMBER_WORDS_ZH[n]}个方块`;
+function equationWords(a, op, b, lang) {
+  if (lang === 'zh') return `${NUMBER_WORDS_ZH[a]}${op === '+' ? '加' : '减'}${NUMBER_WORDS_ZH[b]}`;
+  return `${NUMBER_WORDS[a]} ${op === '+' ? 'plus' : 'minus'} ${NUMBER_WORDS[b].toLowerCase()}`;
 }
 
 export const UI_COPY = {
@@ -31,16 +28,20 @@ export const UI_COPY = {
     next: 'Next',
     addTag: 'Add',
     subTag: 'Subtract',
-    playAsk: (a, op, b) =>
-      `${enBlocks(a)} ${op === '+' ? 'plus' : 'minus'} ${enBlocks(b)}. How many blocks?`,
-    playCorrect: (a, op, b, ans) =>
-      `${NUMBER_WORDS[a]} ${op === '+' ? 'plus' : 'minus'} ${NUMBER_WORDS[b]} equals ${NUMBER_WORDS[ans]}! ${enBlocks(ans)}!`,
-    playTryAgainSpeak: 'Try another card!',
-    practiceHintSub: (a, b) => `Start with ${enBlocks(a)} and minus ${enBlocks(b)}.`,
-    practiceHintAdd: 'Tap the blocks to count them!',
-    meetSpeak: (n, seq) => `${seq}! I am ${NUMBER_WORDS[n]}!`,
-    meetSplitSpeak: (n, a, b) => `${NUMBER_WORDS[n]} equals ${NUMBER_WORDS[a]} plus ${NUMBER_WORDS[b]}! ${enBlocks(a)} and ${enBlocks(b)}!`,
-    countSpeak: (n, seq) => `${seq}! I am ${NUMBER_WORDS[n]}!`,
+    playAsk: (a, op, b) => `What is ${equationWords(a, op, b, 'en')}?`,
+    playCorrect: (a, op, b, ans) => `${equationWords(a, op, b, 'en')} equals ${NUMBER_WORDS[ans].toLowerCase()}!`,
+    playTryAgainSpeak: 'Try another number!',
+    practiceHintSub: (a, b) => `Start at ${NUMBER_WORDS[a]}. Count back ${NUMBER_WORDS[b]}.`,
+    practiceHintAdd: 'Count them together!',
+    meetIntro: (n) => `I am ${NUMBER_WORDS[n]}!`,
+    meetSplitSpeak: (n, a, b) => `${equationWords(a, '+', b, 'en')} equals ${NUMBER_WORDS[n].toLowerCase()}!`,
+    previousNumber: 'Previous number',
+    nextNumber: 'Next number',
+    countOne: 'Count to 1',
+    makeNumber: (n) => `Make ${n}`,
+    nextSum: 'Next sum',
+    wholeNumber: (n) => `Show ${n}`,
+    splitLabel: 'Ways to add',
   },
   zh: {
     pageTitle: '数字草坪 — 1–10 立体书启蒙',
@@ -59,16 +60,20 @@ export const UI_COPY = {
     next: '下一题',
     addTag: '加法',
     subTag: '减法',
-    playAsk: (a, op, b) =>
-      `${zhBlocks(a)}${op === '+' ? '加' : '减'}${zhBlocks(b)}，等于几个方块？`,
-    playCorrect: (a, op, b, ans) =>
-      `${NUMBER_WORDS_ZH[a]}${op === '+' ? '加' : '减'}${NUMBER_WORDS_ZH[b]}等于${NUMBER_WORDS_ZH[ans]}！${zhBlocks(ans)}！`,
-    playTryAgainSpeak: '再试一张卡片吧！',
-    practiceHintSub: (a, b) => `从${zhBlocks(a)}里减掉${zhBlocks(b)}。`,
-    practiceHintAdd: '点方块一起数一数！',
-    meetSpeak: (n, seq) => `${seq}！我是${NUMBER_WORDS_ZH[n]}！`,
-    meetSplitSpeak: (n, a, b) => `${NUMBER_WORDS_ZH[n]}可以分成${NUMBER_WORDS_ZH[a]}加${NUMBER_WORDS_ZH[b]}！${zhBlocks(a)}和${zhBlocks(b)}！`,
-    countSpeak: (n, seq) => `${seq}！我是${NUMBER_WORDS_ZH[n]}！`,
+    playAsk: (a, op, b) => `${equationWords(a, op, b, 'zh')}等于几？`,
+    playCorrect: (a, op, b, ans) => `${equationWords(a, op, b, 'zh')}等于${NUMBER_WORDS_ZH[ans]}！`,
+    playTryAgainSpeak: '换个数字试试！',
+    practiceHintSub: (a, b) => `从${NUMBER_WORDS_ZH[a]}开始，往回数${NUMBER_WORDS_ZH[b]}下。`,
+    practiceHintAdd: '一起数一数！',
+    meetIntro: (n) => `我是${NUMBER_WORDS_ZH[n]}！`,
+    meetSplitSpeak: (n, a, b) => `${equationWords(a, '+', b, 'zh')}等于${NUMBER_WORDS_ZH[n]}！`,
+    previousNumber: '上一个数字',
+    nextNumber: '下一个数字',
+    countOne: '数一数',
+    makeNumber: (n) => `拆一拆 ${n}`,
+    nextSum: '换个加法',
+    wholeNumber: (n) => `回到 ${n}`,
+    splitLabel: '加法组合',
   },
 };
 
@@ -206,12 +211,12 @@ function buildLesson(groupNum, slotIdx, { a, op, b, ans }) {
     stage: buildLessonStage(a, op, b),
     answerStage: buildAnswerStage(ans),
     askSpeak: {
-      en: `${enBlocks(a)} ${enOp} ${enBlocks(b)}. How many blocks?`,
-      zh: `${zhBlocks(a)}${zhOp}${zhBlocks(b)}，等于几个方块？`,
+      en: UI_COPY.en.playAsk(a, op, b),
+      zh: UI_COPY.zh.playAsk(a, op, b),
     },
     solvedSpeak: {
-      en: `${NUMBER_WORDS[a]} ${enOp} ${NUMBER_WORDS[b]} equals ${NUMBER_WORDS[ans]}! ${enBlocks(ans)}!`,
-      zh: `${NUMBER_WORDS_ZH[a]}${zhOp}${NUMBER_WORDS_ZH[b]}等于${NUMBER_WORDS_ZH[ans]}！${zhBlocks(ans)}！`,
+      en: UI_COPY.en.playCorrect(a, op, b, ans),
+      zh: UI_COPY.zh.playCorrect(a, op, b, ans),
     },
     beats: [
       {
@@ -344,6 +349,8 @@ export class StoryAudio {
     this.pendingSpeech = null;
     this._speakTimer = null;
     this._activeUtterance = null;
+    this._countTimer = null;
+    this._countRun = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       this._pickVoices();
       window.speechSynthesis.addEventListener?.('voiceschanged', () => this._pickVoices());
@@ -425,7 +432,15 @@ export class StoryAudio {
     }
   }
 
+  _stopCount() {
+    clearTimeout(this._countTimer);
+    this._countTimer = null;
+    this._countRun = null;
+  }
+
   cancelSpeech() {
+    this._stopCount();
+    this.pendingSpeech = null;
     if (this._speakTimer) {
       clearTimeout(this._speakTimer);
       this._speakTimer = null;
@@ -440,7 +455,12 @@ export class StoryAudio {
     }
   }
 
-  speak(text, { rate = null, pitch = 1.0 } = {}) {
+  speak(text, opts = {}) {
+    this._stopCount();
+    this._utter(text, opts);
+  }
+
+  _utter(text, { rate = null, pitch = 1.0, onStart, onDone } = {}) {
     if (this.muted || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const finalRate = rate ?? (this.lang === 'zh' ? 0.96 : 0.94);
     if (!this.unlocked) {
@@ -454,6 +474,7 @@ export class StoryAudio {
         this._speakTimer = null;
       }
       const needsCancel = synth.speaking || synth.pending;
+      this._activeUtterance = null;
       if (needsCancel) synth.cancel();
 
       const startUtterance = () => {
@@ -467,12 +488,22 @@ export class StoryAudio {
           u.pitch = pitch;
           if (v) u.voice = v;
           this._activeUtterance = u;
-          u.onend = () => { if (this._activeUtterance === u) this._activeUtterance = null; };
-          u.onerror = () => { if (this._activeUtterance === u) this._activeUtterance = null; };
-          u.onstart = () => { this.pendingSpeech = null; };
+          const finish = (ok) => {
+            if (this._activeUtterance !== u) return;
+            this._activeUtterance = null;
+            onDone?.(ok);
+          };
+          u.onstart = () => {
+            if (this._activeUtterance !== u) return;
+            this.pendingSpeech = null;
+            onStart?.();
+          };
+          u.onend = () => finish(true);
+          u.onerror = () => finish(false);
           synth.speak(u);
         } catch {
-          // ignore
+          this._activeUtterance = null;
+          onDone?.(false);
         }
       };
 
@@ -482,7 +513,7 @@ export class StoryAudio {
         startUtterance();
       }
     } catch {
-      // ignore
+      onDone?.(false);
     }
   }
 
@@ -493,15 +524,53 @@ export class StoryAudio {
     playToyDing(ctx, hz, ctx.currentTime + 0.01, { vol: 0.2, dur: 0.2 });
   }
 
-  chimeCount(n) {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime + 0.01;
-    const count = Math.max(1, Math.min(10, n));
-    for (let i = 0; i < count; i++) {
-      const hz = 440 * Math.pow(2, (this.scale[i] - 69) / 12);
-      playToyDing(ctx, hz, now + i * 0.095, { vol: 0.15, dur: 0.16 });
-    }
+  // One utterance per number: mobile engines often omit word boundary events.
+  // A silent clock keeps the same lesson usable with speech off or unavailable.
+  playCount(n, onBeat, { delay = 0, speak = true } = {}) {
+    this.cancelSpeech();
+    const words = this.lang === 'zh' ? NUMBER_WORDS_ZH : NUMBER_WORDS;
+    const run = this._countRun = {};
+    let voiced = speak && !this.muted && this.unlocked &&
+      typeof window !== 'undefined' && Boolean(window.speechSynthesis);
+    const later = (fn, ms) => {
+      clearTimeout(this._countTimer);
+      this._countTimer = setTimeout(() => {
+        if (this._countRun === run) fn();
+      }, ms);
+    };
+    const count = (i) => {
+      let displayedAt = null;
+      let finished = false;
+      const show = () => {
+        if (this._countRun !== run || finished || displayedAt !== null) return;
+        displayedAt = performance.now();
+        onBeat(i);
+        if (!voiced && speak && this.unlocked) this.chimeDing(this.scale[i - 1]);
+      };
+      const finish = (ok) => {
+        if (this._countRun !== run || finished) return;
+        if (!ok) voiced = false;
+        show();
+        finished = true;
+        later(() => {
+          if (i < n) count(i + 1);
+          else {
+            this._stopCount();
+            if (voiced) this.speak(UI_COPY[this.lang].meetIntro(n));
+          }
+        }, Math.max(80, 520 - (performance.now() - displayedAt)));
+      };
+      if (!voiced) return finish(false);
+      // No speech engine should be able to leave the child waiting indefinitely.
+      later(() => {
+        this._activeUtterance = null;
+        try { window.speechSynthesis.cancel(); } catch { /* silent fallback */ }
+        finish(false);
+      }, 1850);
+      this._utter(words[i], { onStart: show, onDone: finish });
+    };
+    if (delay > 0) later(() => count(1), delay);
+    else count(1);
   }
 
   /** Short, bouncy childlike "ding-dong!" reward chime (~0.26s total). */
@@ -523,13 +592,21 @@ export class StoryAudio {
   }
 }
 
-/** All unique positive two-part decompositions a + b = n (1 <= a <= b). */
+/** Ordered positive pairs: a child can see 1 + 7 as well as 7 + 1. */
 export function getNumberSplits(n) {
-  const splits = [];
-  for (let a = 1; a <= Math.floor(n / 2); a++) {
-    splits.push([a, n - a]);
-  }
-  return splits;
+  return Array.from({ length: n - 1 }, (_, i) => [i + 1, n - i - 1]);
+}
+
+// Index zero is the whole number; each next position is the left addend.
+export function cycleSplit(n, current, direction = 1) {
+  const a = ((current?.[0] ?? 0) + direction + n) % n;
+  return a === 0 ? null : [a, n - a];
+}
+
+export function swipeStep(dx, dy, width) {
+  const distance = Math.max(30, Math.min(72, width * 0.08));
+  return Math.abs(dx) >= distance && Math.abs(dx) >= Math.abs(dy) * 1.5
+    ? (dx < 0 ? 1 : -1) : 0;
 }
 
 /**

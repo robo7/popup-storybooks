@@ -561,6 +561,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
 
     // choreography: the nearest card lies on top of the flat stack, so it rises first; closing is the exact reverse
     const sound = new PaperSound({ flap: flapVoicing || FLAP });
+    H.setPaperMuted = (muted) => sound.setMuted(muted);
     const flapEvents = [], _sp = new THREE.Vector3();
     let time = 0;
     const spatialFor = (obj) => {
@@ -600,12 +601,17 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     H.fold = fold; H.setOpen = setOpen;
     // camera: looking down into the world (40-55 deg), long lens, gentle drift; drag to look around
     let drag = null;
-    renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; sound.unlock(); });
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (H.allowCameraDrag?.(e) === false) return; // the scene owns this gesture
+      drag = { id: e.pointerId, moved: 0 };
+      sound.unlock();
+    });
+    addEventListener('pointercancel', (e) => { if (drag?.id === e.pointerId) drag = null; });
     addEventListener('pointerdown', () => sound.unlock(), { passive: true });
     addEventListener('touchstart', () => sound.unlock(), { passive: true });
     addEventListener('keydown', () => sound.unlock());     // a player on the keys alone hears it too
     addEventListener('pointermove', (e) => {
-      if (!drag || H.cameraController) return;
+      if (drag?.id !== e.pointerId || H.cameraController) return;
       drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
       view.tyaw = THREE.MathUtils.clamp(view.tyaw - e.movementX * 0.15, -14, 14);      // smooth look-around
       view.tpitch = THREE.MathUtils.clamp(view.tpitch + e.movementY * 0.12, 16, 48);  // eye-level to diorama tilt

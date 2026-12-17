@@ -261,6 +261,101 @@
   }
   .cat-num.active.done::after { background: #d8f8d6; }
 
+  /* Meet: a swipe handle under the actors, between the page turns. */
+  .meadow-nav {
+    position: absolute;
+    top: 71%;
+    transform: translateY(-50%);
+    width: min(360px, calc(100% - 36px));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .meadow-nav[hidden] { display: none; }
+  .meadow-nav button {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0;
+    border-radius: 999px;
+    border: 2px solid #fff8dc;
+    color: #794221;
+    background: linear-gradient(#fffae9, #ffebb7);
+    box-shadow: 0 3px 0 #b77d47, 0 6px 12px #69411b30;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .meadow-nav button:disabled {
+    opacity: .42;
+    cursor: default;
+    box-shadow: 0 2px 0 #c29563;
+  }
+  .meadow-nav button:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #b77d47;
+  }
+  .meadow-nav button:focus-visible, .split-chip:focus-visible, .cat-num:focus-visible {
+    outline: 3px solid #426443;
+    outline-offset: 2px;
+  }
+  .turn-page { width: 46px; }
+  .meadow-nav .split-handle {
+    gap: 9px;
+    padding: 0 18px;
+    touch-action: none;
+    font: 700 16px/1 var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .split-handle svg { color: #a74925; flex-shrink: 0; }
+  .split-handle.is-sum {
+    font: 700 21px/1 var(--font-serif);
+    color: #783618;
+    background: linear-gradient(#fff7ce, #ffda87);
+  }
+  .split-handle.is-one .hand-arrows { display: none; }
+  @media (orientation: portrait) {
+    .meadow-nav { top: 64%; }
+  }
+  @media (max-height: 640px) and (orientation: portrait) {
+    .meadow-nav { top: 62%; }
+  }
+  @media (max-height: 570px) and (orientation: landscape) {
+    .meadow-nav {
+      top: auto;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      transform: none;
+      left: max(10px, env(safe-area-inset-left));
+      width: calc(40% - 20px);
+      min-width: 205px;
+    }
+    .meadow-nav button { min-height: 40px; }
+    .turn-page { width: 40px; }
+    .meadow-nav .split-handle { padding: 0 8px; font-size: 14px; gap: 3px; }
+    #ui-shell:has(#meet-panel:not([hidden])) .bottom-stack {
+      width: min(440px, 58%);
+      align-self: flex-end;
+    }
+    /* Give the exercise and the card separate space on phone landscape. */
+    #ui-shell:has(#practice-panel:not([hidden])) .bottom-stack {
+      align-self: flex-end;
+      width: clamp(310px, 48vw, 414px);
+      margin: auto env(safe-area-inset-right) auto 0;
+    }
+    .meadow-nav:not([hidden]) ~ .bottom-stack .tap-read-pill {
+      position: absolute;
+      left: max(12px, env(safe-area-inset-left));
+      bottom: calc(60px + env(safe-area-inset-bottom));
+    }
+  }
+  @media (max-width: 358px) {
+    .meadow-nav { width: calc(100% - 24px); }
+    .meadow-nav .split-handle { font-size: 15px; }
+  }
+
   /* Meet 1-10 Header & Morph Split Row */
   .meet-head {
     display: flex;
@@ -273,9 +368,15 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    flex-wrap: wrap;
-    margin-bottom: 7px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px;
+    margin: -4px;
+    overscroll-behavior-x: contain;
   }
+  .split-strip::-webkit-scrollbar { display: none; }
+  #meet-title { cursor: pointer; color: #b3442a; }
   .split-strip[hidden] { display: none; }
   .split-chip {
     border: 1px solid rgba(60, 37, 22, 0.16);
@@ -565,6 +666,9 @@
     font-variant-numeric: tabular-nums;
   }
 
+  @media (max-width: 660px) {
+    .sub-btn { padding-inline: 7px; }
+  }
   @media (max-width: 420px) {
     .corner-pill { height: 36px; min-width: 36px; padding: 0 8px; font-size: 11.5px; }
     .corner-pill.speaker { width: 36px; }
@@ -617,6 +721,22 @@
     </button>
   </div>
 
+  <div id="meet-nav" class="meadow-nav" hidden>
+    <button id="meet-btn-prev" class="turn-page" type="button" aria-label="Previous number">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button id="meet-cycle" class="split-handle" type="button">
+      <svg width="30" height="26" viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path class="hand-arrows" d="m6 3-4 4 4 4M2 7h6m18-4 4 4-4 4m4-4h-6"/>
+        <path d="M12 16V6a2 2 0 0 1 4 0v6c.5-2 4-2 4 0 .5-1 3-.5 3.5 1 2.2-.4 3.5 1.1 3.5 3.2 0 4-2.6 9-4 9H14c-1.5 0-7-6.9-7.5-8.5-.5-2 1.5-3 3-2l2.5 2.5" fill="#ffe3a5"/>
+      </svg>
+      <span id="meet-eq" aria-live="polite" aria-atomic="true">Count to 1</span>
+    </button>
+    <button id="meet-btn-next" class="turn-page" type="button" aria-label="Next number">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
   <!-- Bottom Floating Stack: Animated Finger "Tap to Read" + Slim Card -->
   <div class="bottom-stack">
     <button id="btn-tap-read" class="tap-read-pill" type="button">
@@ -634,13 +754,9 @@
       <!-- Mode 1: Meet 1-10 (with all split/morph combinations) -->
       <section id="meet-panel">
         <div class="meet-head">
-          <span id="meet-eq" class="eq-pill">1 · One</span>
-          <div class="slot-controls">
-            <button id="meet-btn-prev" class="btn icon-btn" type="button" aria-label="Previous">‹</button>
-            <button id="meet-btn-next" class="btn icon-btn" type="button" aria-label="Next">›</button>
-          </div>
+          <button id="meet-title" type="button" class="eq-pill">1 · One</button>
+          <div id="meet-splits" class="split-strip" role="group" aria-label="Number combinations" hidden></div>
         </div>
-        <div id="meet-splits" class="split-strip" aria-label="Number combinations" hidden></div>
         <div id="meet-cat-strip" class="cat-strip" aria-label="Meet 1 to 10"></div>
       </section>
 
@@ -698,6 +814,6 @@
   </div>
 </div>
 
-<script type="module" src="./scene.js?v=20261210-9"></script>
+<script type="module" src="./scene.js?v=20261217-1"></script>
 </body>
 </html>

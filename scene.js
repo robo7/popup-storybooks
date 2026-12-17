@@ -3,9 +3,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from './harness.js?v=20261210-9';
-import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261210-9';
-import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits } from './story.js?v=20261210-9';
+import { createHarness } from './harness.js?v=20261217-1';
+import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261217-1';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep } from './story.js?v=20261217-1';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
@@ -659,6 +659,14 @@ function getOrCreateProp(kind, slot = 0) {
 
 /** Fold down old stage pieces cleanly and unfold new actors/operators/props onto the picnic mat. */
 function setStage({ actors = [], operator = null, props = [] }, immediate = false) {
+  // Reused actors must never retain light, height or tilt from a previous page.
+  for (const old of activeStage) {
+    if (old.kind !== 'block') continue;
+    old.node.userData.lightCells(0);
+    old.node.userData.prism.position.y = 0;
+    old.node.userData.prism.rotation.z = 0;
+    old.hopping = false;
+  }
   const nextEntries = [];
   const usedSlots = new Map();
 
@@ -713,16 +721,17 @@ function setStage({ actors = [], operator = null, props = [] }, immediate = fals
     entry.hinge.group.position.z = z;
     entry.hinge.group.rotation.y = yaw;
     entry.node.scale.setScalar(sc);
-    entry.baseX = px;
+    entry.baseX = x;
     entry.baseZ = z;
     entry.glide = null;
-    H.fold(entry.hinge, true, baseDelay + i * 0.09);
+    H.fold(entry.hinge, bookOpen, baseDelay + i * 0.09);
     activeStage.add(entry);
   });
 }
 
-function triggerBlockHop(entry, delay = 0) {
+function triggerBlockHop(entry, delay = 0, counting = false) {
   if (!entry || entry.kind !== 'block') return;
+  entry.counting = counting;
   entry.hopT = -delay;
   entry.hopping = true;
 }
@@ -761,13 +770,14 @@ function updateStageAnimations(t, dt) {
     }
 
     if (entry.kind !== 'block') continue;
+    entry.node.userData.updateLights(dt);
     const prism = entry.node.userData.prism;
     const lArm = entry.node.userData.leftArm;
     const rArm = entry.node.userData.rightArm;
     if (entry.hopping) {
       entry.hopT += dt;
       if (entry.hopT < 0) continue;
-      const u = entry.hopT / 0.65;
+      const u = entry.hopT / (entry.counting ? 0.38 : 0.65);
       if (u >= 1) {
         entry.hopping = false;
         entry.hopT = -1;
@@ -775,8 +785,8 @@ function updateStageAnimations(t, dt) {
         prism.rotation.z = 0;
       } else {
         const bounce = Math.sin(u * Math.PI);
-        prism.position.y = bounce * 0.85;
-        prism.rotation.z = Math.sin(u * Math.PI * 3) * 0.08 * (1 - u);
+        prism.position.y = bounce * (entry.counting ? 0.34 : 0.85);
+        prism.rotation.z = Math.sin(u * Math.PI * 3) * (entry.counting ? 0.025 : 0.08) * (1 - u);
         if (lArm) lArm.rotation.z = 0.22 + bounce * 0.55;
         if (rArm) rArm.rotation.z = (entry.n === 5 ? 0.55 : 0.22) + bounce * 0.55;
       }
@@ -804,20 +814,27 @@ if (!flags.TEST) {
 let bookOpen = true;
 function foldMeadow(open) {
   bookOpen = open;
+  if (!open) {
+    audio.cancelSpeech();
+    clearAutoNext();
+  }
+  ui.meetNav.hidden = !open || state.mode !== 'meet';
   const maxOrder = sceneryHinges.length ? Math.max(...sceneryHinges.map((h) => h.order)) : 0;
   for (const h of sceneryHinges) {
     const k = open ? h.order : maxOrder - h.order;
     H.fold(h, open, 0.08 + k * (open ? 0.055 : 0.03) + h.jit);
   }
   for (const entry of activeStage) {
+    if (!open && entry.kind === 'block') entry.node.userData.lightCells(0);
     H.fold(entry.hinge, open, open ? 0.45 : 0.05);
   }
 }
 
 H.cue(0.12, () => {
+  if (!bookOpen) return;
   foldMeadow(true);
-  if (!flags.TEST) {
-    renderMeet(1, { speak: true, immediate: true });
+  if (!flags.TEST && state.mode === 'meet' && !activeStage.size) {
+    renderMeet(state.meetN, { speak: true, immediate: true });
   }
 });
 
@@ -894,6 +911,9 @@ const ui = {
   tapReadLabel: document.getElementById('tap-read-label'),
   // Meet 1-10 Panel
   meetPanel: document.getElementById('meet-panel'),
+  meetNav: document.getElementById('meet-nav'),
+  meetCycle: document.getElementById('meet-cycle'),
+  meetTitle: document.getElementById('meet-title'),
   meetEq: document.getElementById('meet-eq'),
   meetSplits: document.getElementById('meet-splits'),
   meetCatStrip: document.getElementById('meet-cat-strip'),
@@ -949,18 +969,65 @@ window.addEventListener('keydown', handleFirstAudioGesture, { capture: true });
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
-let downPos = null;
+const wholeTapBounds = new THREE.Box3();
+const canvas = H.renderer.domElement;
+const canTurn = () => !flags.TEST && bookOpen && state.mode === 'meet';
+// A page turn must not also orbit the scene. Shift-drag still looks around.
+H.allowCameraDrag = (event) => !canTurn() || event.shiftKey;
 
-H.renderer.domElement.addEventListener('pointerdown', (e) => {
-  downPos = { x: e.clientX, y: e.clientY };
-});
-H.renderer.domElement.addEventListener('pointerup', (e) => {
-  if (!downPos || flags.TEST) return;
-  const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-  downPos = null;
-  if (moved > 7) return;
+function turnPage(direction) {
+  const n = state.meetN + direction;
+  if (canTurn() && n >= 1 && n <= 10) renderMeet(n);
+}
 
-  const rect = H.renderer.domElement.getBoundingClientRect();
+function nextCombination(direction = 1) {
+  if (!canTurn()) return;
+  const n = state.meetN;
+  renderMeet(n, { split: cycleSplit(n, state.meetSplit, direction) });
+}
+
+// Use one path for touch, pen and mouse. A drag that returns to its start
+// is not a tap; a second finger or pointer cancellation aborts the gesture.
+function bindGesture(element, swipe, tap) {
+  let down = null;
+  let suppressClick = false;
+  element.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) { down = null; return; }
+    if (e.button !== 0 || e.shiftKey || flags.TEST || !bookOpen) return;
+    suppressClick = false;
+    down = { x: e.clientX, y: e.clientY, id: e.pointerId, mode: state.mode, moved: false };
+    element.setPointerCapture(e.pointerId);
+  });
+  const cancel = () => { down = null; };
+  element.addEventListener('pointercancel', cancel);
+  element.addEventListener('lostpointercapture', cancel);
+  element.addEventListener('pointermove', (e) => {
+    if (down?.id !== e.pointerId) return;
+    down.moved ||= Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8;
+  });
+  element.addEventListener('pointerup', (e) => {
+    if (down?.id !== e.pointerId) return;
+    const { x, y, mode, moved } = down;
+    down = null;
+    const dx = e.clientX - x, dy = e.clientY - y;
+    suppressClick = moved || Math.hypot(dx, dy) > 8 || state.mode !== mode || !bookOpen;
+    if (state.mode !== mode || !bookOpen) return;
+    const direction = swipeStep(dx, dy, element.clientWidth);
+    if (direction && canTurn()) swipe(direction);
+    else if (!suppressClick) tap?.(e);
+  });
+  if (!tap) {
+    // Native button clicks also cover keyboard and assistive activation.
+    element.addEventListener('click', (e) => {
+      if (!suppressClick || e.detail === 0) swipe(1);
+      suppressClick = false;
+    });
+  }
+}
+
+bindGesture(ui.meetCycle, nextCombination);
+bindGesture(canvas, turnPage, (e) => {
+  const rect = canvas.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, H.camera);
@@ -969,48 +1036,51 @@ H.renderer.domElement.addEventListener('pointerup', (e) => {
   for (const entry of activeStage) {
     if (entry.kind === 'block' && entry.hinge.group.visible) targets.push(entry.node);
   }
-  const hits = raycaster.intersectObjects(targets, true);
-  if (!hits.length) return;
-
-  const entry = hits[0].object.userData.stageEntry;
-  if (!entry) return;
-  onBlockTapped(entry);
+  const hit = raycaster.intersectObjects(targets, true)[0];
+  if (canTurn()) {
+    // Keep the original number's badge tappable after it folds away, even
+    // while hopping or with a tilted camera. Do not raycast the folded mesh.
+    const original = blockPool.get(`${state.meetN}#0`);
+    if (original) {
+      const { width, height } = original.node.userData;
+      const scale = original.node.scale.x;
+      const half = width * scale / 2 + 0.4;
+      wholeTapBounds.min.set(-half, -0.1, -0.7);
+      wholeTapBounds.max.set(half, height * scale + 0.5, 0.7);
+      wholeTapBounds.translate(original.hinge.group.position);
+    }
+    if (hit || (original && raycaster.ray.intersectsBox(wholeTapBounds))) nextCombination();
+    return;
+  }
+  if (hit) {
+    const entry = hit.object.userData.stageEntry;
+    triggerBlockHop(entry);
+    audio.chimeDing();
+    audio.speak(numWord(entry.n));
+  }
 });
 
-function countSequence(n) {
-  const seq = [];
-  for (let i = 1; i <= n; i++) seq.push(numWord(i));
-  return state.lang === 'zh' ? seq.join('、') : seq.join(', ');
-}
-
-function countOutLoudText(n) {
-  return t().countSpeak(n, countSequence(n));
-}
-
-function meetSpeakText(n) {
-  return t().meetSpeak(n, countSequence(n));
-}
-
-function onBlockTapped(entry) {
-  triggerBlockHop(entry);
-  audio.chimeCount(entry.n);
-  audio.speak(countOutLoudText(entry.n));
+function playMeetCount({ delay = 0, speak = true } = {}) {
+  const entry = activeStage.values().next().value;
+  if (!canTurn() || state.meetSplit || entry?.kind !== 'block') return;
+  entry.node.userData.lightCells(0);
+  audio.playCount(entry.n, (i) => {
+    entry.node.userData.lightCells(i);
+    triggerBlockHop(entry, 0, true);
+  }, { delay, speak });
 }
 
 function readCurrentStage() {
   audio.unlock({ playPending: false });
   syncTapReadPill();
   if (state.mode === 'meet') {
-    for (const entry of activeStage) {
-      if (entry.kind === 'block') triggerBlockHop(entry, 0);
-    }
     if (state.meetSplit) {
       const [a, b] = state.meetSplit;
+      for (const entry of activeStage) triggerBlockHop(entry);
       audio.chimeDing();
       audio.speak(t().meetSplitSpeak(state.meetN, a, b));
     } else {
-      audio.chimeCount(state.meetN);
-      audio.speak(meetSpeakText(state.meetN));
+      playMeetCount();
     }
   } else if (state.practiceSub === 'quiz') {
     const item = ALL_LESSONS[state.practiceIndex];
@@ -1046,8 +1116,10 @@ function buildCatStrip(container, onPick) {
 }
 
 buildCatStrip(ui.meetCatStrip, (num) => {
-  renderMeet(num, { speak: true, immediate: true });
+  if (num === state.meetN) nextCombination();
+  else renderMeet(num);
 });
+ui.meetTitle.addEventListener('click', () => nextCombination());
 buildCatStrip(ui.practiceCatStrip, (num) => {
   clearAutoNext();
   setPracticeTopicsOpen(false);
@@ -1073,6 +1145,7 @@ function syncCatStrip(container, activeNum, showSolved = false) {
   container.querySelectorAll('.cat-num').forEach((btn) => {
     const n = Number(btn.dataset.num);
     btn.classList.toggle('active', n === activeNum);
+    if (!showSolved) btn.setAttribute('aria-pressed', String(n === activeNum));
     if (showSolved) {
       const grp = NUMBER_GROUPS[n - 1];
       const allSolved = grp.lessons.every((ls) => state.solvedIds.has(ls.id));
@@ -1108,6 +1181,9 @@ function applyStaticCopy() {
     ui.btnFold.textContent = bookOpen ? c.foldBook : c.openBook;
     ui.btnFold.classList.toggle('is-open-cta', !bookOpen);
   }
+  ui.meetBtnPrev.setAttribute('aria-label', c.previousNumber);
+  ui.meetBtnNext.setAttribute('aria-label', c.nextNumber);
+  ui.meetSplits.setAttribute('aria-label', c.splitLabel);
   if (ui.modeMeetBtn) ui.modeMeetBtn.textContent = c.modeMeet;
   if (ui.modePracticeBtn) ui.modePracticeBtn.textContent = c.modePractice;
   if (ui.practiceTabQuiz) ui.practiceTabQuiz.textContent = c.practiceTabQuiz;
@@ -1130,14 +1206,8 @@ function setLang(lang, { speakNow = false } = {}) {
   applyStaticCopy();
 
   if (state.mode === 'meet') {
-    if (state.meetSplit) {
-      const [a, b] = state.meetSplit;
-      ui.meetEq.textContent = `${state.meetN} = ${a} + ${b}`;
-      if (speakNow) audio.speak(t().meetSplitSpeak(state.meetN, a, b));
-    } else {
-      ui.meetEq.textContent = `${state.meetN} · ${numWord(state.meetN)}`;
-      if (speakNow) audio.speak(meetSpeakText(state.meetN));
-    }
+    syncMeetLabels();
+    if (speakNow && bookOpen) readCurrentStage();
   } else if (state.practiceSub === 'quiz') {
     const lesson = ALL_LESSONS[state.practiceIndex];
     updateOpTag(ui.practiceOpTag, lesson.kind);
@@ -1170,42 +1240,51 @@ function renderDotsHtml(n, color) {
 }
 
 // ---- 9a. Meet 1-10 Mode (Whole block + all possible a + b split/morph combinations) ----
+function syncMeetLabels() {
+  const n = state.meetN;
+  const split = state.meetSplit;
+  const c = t();
+  ui.meetTitle.textContent = `${n} · ${numWord(n)}`;
+  ui.meetEq.textContent = split ? `${split[0]} + ${split[1]} = ${n}` :
+    n === 1 ? c.countOne : c.makeNumber(n);
+  ui.meetCycle.classList.toggle('is-one', n === 1);
+  ui.meetCycle.classList.toggle('is-sum', Boolean(split));
+  const next = cycleSplit(n, split);
+  const action = n === 1 ? c.countOne : next ? `${c.nextSum}: ${next[0]} + ${next[1]} = ${n}` : c.wholeNumber(n);
+  ui.meetCycle.setAttribute('aria-label', split ? `${ui.meetEq.textContent}. ${action}` : action);
+  ui.meetCycle.title = action;
+  ui.meetTitle.title = action;
+}
+
 function renderMeetSplitBar(n) {
-  if (!ui.meetSplits) return;
-  const splits = getNumberSplits(n);
-  if (!splits.length) {
-    ui.meetSplits.hidden = true;
-    ui.meetSplits.innerHTML = '';
-    return;
+  const strip = ui.meetSplits;
+  strip.hidden = n === 1;
+  if (strip.dataset.number !== String(n)) {
+    strip.dataset.number = String(n);
+    strip.replaceChildren();
+    for (const pair of [null, ...getNumberSplits(n)]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'split-chip';
+      btn.textContent = pair ? pair.join(' + ') : String(n);
+      btn.addEventListener('click', () => renderMeet(n, { split: pair }));
+      strip.appendChild(btn);
+    }
   }
-  ui.meetSplits.hidden = false;
-  ui.meetSplits.innerHTML = '';
-
-  const wholeBtn = document.createElement('button');
-  wholeBtn.type = 'button';
-  wholeBtn.className = `split-chip ${state.meetSplit === null ? 'active' : ''}`;
-  wholeBtn.textContent = String(n);
-  wholeBtn.addEventListener('click', () => {
-    renderMeet(n, { split: null, speak: true, immediate: true });
+  const active = state.meetSplit?.[0] ?? 0;
+  Array.from(strip.children).forEach((button, index) => {
+    button.classList.toggle('active', index === active);
+    button.setAttribute('aria-pressed', String(index === active));
   });
-  ui.meetSplits.appendChild(wholeBtn);
-
-  splits.forEach(([a, b]) => {
-    const active = Boolean(state.meetSplit && state.meetSplit[0] === a && state.meetSplit[1] === b);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `split-chip ${active ? 'active' : ''}`;
-    btn.textContent = `${a} + ${b}`;
-    btn.addEventListener('click', () => {
-      renderMeet(n, { split: [a, b], speak: true, immediate: true });
-    });
-    ui.meetSplits.appendChild(btn);
-  });
+  if (!strip.hidden) strip.children[active].scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
+  audio.cancelSpeech();
   state.meetN = Math.max(1, Math.min(10, n));
   state.meetSplit = Array.isArray(split) ? split : null;
+  ui.meetNav.hidden = !canTurn();
+  syncMeetLabels();
   syncCatStrip(ui.meetCatStrip, state.meetN, false);
   renderMeetSplitBar(state.meetN);
   if (ui.meetBtnPrev) ui.meetBtnPrev.disabled = state.meetN <= 1;
@@ -1213,7 +1292,6 @@ function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
 
   if (state.meetSplit) {
     const [a, b] = state.meetSplit;
-    ui.meetEq.textContent = `${state.meetN} = ${a} + ${b}`;
     const leftW = BLOCK_SPECS[a].cols * 1.4;
     const rightW = BLOCK_SPECS[b].cols * 1.4;
     setStage({
@@ -1236,18 +1314,11 @@ function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
       audio.speak(t().meetSplitSpeak(state.meetN, a, b));
     }
   } else {
-    ui.meetEq.textContent = `${state.meetN} · ${numWord(state.meetN)}`;
     setStage({
       actors: [{ n: state.meetN, x: 0, z: -3.5, scale: blockScale(state.meetN) }],
       props: [],
     }, immediate);
-    for (const entry of activeStage) {
-      if (entry.kind === 'block') triggerBlockHop(entry, 0.25);
-    }
-    if (speak) {
-      audio.chimeCount(state.meetN);
-      audio.speak(meetSpeakText(state.meetN));
-    }
+    playMeetCount({ delay: 360, speak });
   }
 }
 
@@ -1294,7 +1365,7 @@ function renderPracticeItem(idx, { speak = true, immediate = false } = {}) {
   }
 
   setStage(state.practiceSolved ? item.answerStage : item.stage, immediate);
-  if (speak) audio.speak(loc(item.askSpeak));
+  if (speak) audio.speak(state.practiceSolved ? loc(item.solvedSpeak) : loc(item.askSpeak));
 }
 
 function handlePracticeChoice(num, btnEl) {
@@ -1420,6 +1491,7 @@ function renderCustomMath({ speak = true, immediate = true } = {}) {
   }, immediate);
 
   if (speak) audio.speak(t().playAsk(state.customA, state.customOp, state.customB));
+  else audio.cancelSpeech(); // the previous equation no longer matches the screen
 }
 
 function switchPracticeSub(sub) {
@@ -1434,14 +1506,39 @@ function switchPracticeSub(sub) {
   else renderCustomMath({ speak: true, immediate: true });
 }
 
+// A short screen cannot fit the question above its controls. Frame the
+// meadow in the space to their left; keep pointer hit-testing in the same lens.
+function fitExercise() {
+  if (flags.TEST || ui.shell.style.display === 'none') return;
+  const w = window.innerWidth, h = window.innerHeight;
+  if (state.mode === 'practice' && w > h && h <= 570) {
+    const available = ui.practicePanel.closest('.bottom-stack').getBoundingClientRect().left;
+    H.camera.zoom = Math.min(1, available / h);
+    H.camera.setViewOffset(w, h, (w - available) / 2, 0, w, h);
+  } else if (H.camera.view?.enabled) {
+    H.camera.zoom = 1;
+    H.camera.clearViewOffset();
+  }
+}
+window.addEventListener('resize', () => {
+  fitExercise();
+  // Re-flow an already displayed sum on rotation without restarting speech.
+  if (activeStage.size === 3) {
+    const spacing = window.innerWidth < window.innerHeight ? 0.78 : 1;
+    for (const entry of activeStage) entry.hinge.group.position.x = entry.baseX * spacing;
+  }
+});
+
 function switchMode(mode) {
   clearAutoNext();
   state.mode = mode;
+  ui.meetNav.hidden = !canTurn();
   audio.cancelSpeech();
   ui.modeMeetBtn.classList.toggle('active', mode === 'meet');
   ui.modePracticeBtn.classList.toggle('active', mode === 'practice');
   ui.meetPanel.hidden = mode !== 'meet';
   ui.practicePanel.hidden = mode !== 'practice';
+  fitExercise();
 
   if (mode === 'meet') {
     renderMeet(state.meetN, { speak: true, immediate: true });
@@ -1453,19 +1550,28 @@ function switchMode(mode) {
 // Hook up top dock buttons
 ui.btnFold?.addEventListener('click', () => {
   foldMeadow(!bookOpen);
+  if (bookOpen && state.mode === 'meet') playMeetCount({ delay: 750 });
   applyStaticCopy();
 });
 ui.modeMeetBtn?.addEventListener('click', () => switchMode('meet'));
 ui.modePracticeBtn?.addEventListener('click', () => switchMode('practice'));
 ui.btnMute?.addEventListener('click', () => {
   audio.setMuted(!audio.muted);
+  H.setPaperMuted(audio.muted);
   if (!audio.muted) audio.unlock({ playPending: false });
+  if (state.mode === 'meet' && !state.meetSplit) playMeetCount();
   applyStaticCopy();
 });
 
-// Meet 1-10 arrows
-ui.meetBtnPrev?.addEventListener('click', () => renderMeet(state.meetN - 1, { speak: true, immediate: true }));
-ui.meetBtnNext?.addEventListener('click', () => renderMeet(state.meetN + 1, { speak: true, immediate: true }));
+// Meet 1-10 arrows, on screen and on the keyboard.
+ui.meetBtnPrev.addEventListener('click', () => turnPage(-1));
+ui.meetBtnNext.addEventListener('click', () => turnPage(1));
+window.addEventListener('keydown', (e) => {
+  if (!canTurn() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  e.preventDefault();
+  turnPage(e.key === 'ArrowRight' ? 1 : -1);
+});
 
 // Practice sub-tabs & controls
 ui.practiceTabQuiz?.addEventListener('click', () => switchPracticeSub('quiz'));

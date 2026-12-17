@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ALL_LESSONS, UI_COPY, StoryAudio, getNumberSplits, cycleSplit, swipeStep,
+} from '../story.js';
+
+test('1–10: cycle through every ordered positive sum and back to the whole', () => {
+  let total = 0;
+  for (let n = 1; n <= 10; n++) {
+    const pairs = getNumberSplits(n);
+    assert.equal(pairs.length, n - 1);
+    total += pairs.length;
+    let current = null;
+    for (let a = 1; a < n; a++) {
+      current = cycleSplit(n, current);
+      assert.deepEqual(current, [a, n - a]);
+      assert.deepEqual(current, pairs[a - 1]);
+    }
+    assert.equal(cycleSplit(n, current), null);
+    current = null;
+    for (const pair of pairs.reverse()) {
+      current = cycleSplit(n, current, -1);
+      assert.deepEqual(current, pair);
+    }
+    assert.equal(cycleSplit(n, current, -1), null);
+  }
+  assert.equal(total, 45);
+});
+
+test('swipe: turn once horizontally, never on tap jitter or vertical movement', () => {
+  for (const width of [150, 320, 390, 1440]) {
+    assert.equal(swipeStep(-90, 12, width), 1);
+    assert.equal(swipeStep(100, 18, width), -1);
+    assert.equal(swipeStep(-12, 3, width), 0);
+    assert.equal(swipeStep(90, -110, width), 0);
+  }
+});
+
+test('Practice: 40 quizzes and custom sums/differences use number words only', () => {
+  assert.equal(ALL_LESSONS.length, 40);
+  for (const lang of ['en', 'zh']) {
+    const copy = UI_COPY[lang];
+    const noBlocks = line => assert.doesNotMatch(line, /方块|积木|blocks?|undefined/i);
+    for (const item of ALL_LESSONS) {
+      assert.equal(item.askSpeak[lang], copy.playAsk(item.a, item.op, item.b));
+      assert.equal(item.solvedSpeak[lang], copy.playCorrect(item.a, item.op, item.b, item.answer));
+      noBlocks(item.askSpeak[lang]);
+      noBlocks(item.solvedSpeak[lang]);
+    }
+    for (let a = 1; a <= 10; a++) {
+      for (let b = 1; b <= 9; b++) {
+        for (const op of ['+', '-']) {
+          const result = op === '+' ? a + b : a - b;
+          if (result < 1 || result > 10) continue;
+          noBlocks(copy.playAsk(a, op, b));
+          noBlocks(copy.playCorrect(a, op, b, result));
+          noBlocks(op === '-' ? copy.practiceHintSub(a, b) : copy.practiceHintAdd);
+        }
+      }
+    }
+    noBlocks(copy.playTryAgainSpeak);
+  }
+  assert.equal(UI_COPY.zh.playAsk(3, '-', 1), '三减一等于几？');
+  assert.equal(UI_COPY.en.playCorrect(1, '+', 7, 8), 'One plus seven equals eight!');
+});
+
+// Drive browser speech events explicitly; these tests do not require a voice
+// installed or access to the computer's actual audio output.
+function narrator(t, lang = 'en') {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const said = [];
+  globalThis.window = { speechSynthesis: {
+    getVoices: () => [], speak: utterance => said.push(utterance), cancel() {},
+  } };
+  globalThis.SpeechSynthesisUtterance = class {
+    constructor(text) { this.text = text; }
+  };
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.SpeechSynthesisUtterance;
+  });
+  const audio = new StoryAudio(lang);
+  audio.unlocked = true;
+  return { audio, said, advance: (ms = 550) => t.mock.timers.tick(ms) };
+}
+
+test('each light waits for speech start; slow or duplicate events do not skip a cell', t => {
+  const { audio, said, advance } = narrator(t, 'zh');
+  const beats = [];
+  audio.playCount(3, n => beats.push(n));
+  for (let i = 0; i < 3; i++) {
+    advance();
+    assert.equal(beats.length, i);
+    assert.equal(said[i].text, '一二三'[i]);
+    said[i].onstart();
+    said[i].onstart();
+    assert.equal(beats.length, i + 1);
+    said[i].onend();
+    advance();
+  }
+  assert.deepEqual(beats, [1, 2, 3]);
+  assert.equal(said[3].text, '我是三！');
+});
+
+test('switching pages, language, or mode cancels stale events and delayed starts', t => {
+  const { audio, said, advance } = narrator(t);
+  const beats = [];
+  audio.playCount(10, n => beats.push(n));
+  audio.setLang('zh');
+  said[0].onstart();
+  said[0].onend();
+  audio.playCount(3, n => beats.push(n), { delay: 360 });
+  audio.speak('一加一等于几？');
+  advance(2500);
+  assert.deepEqual(beats, []);
+  assert.deepEqual(said.map(u => u.text), ['One', '一加一等于几？']);
+  audio.playCount(10, n => beats.push(n));
+  said[2].onstart();
+  audio.playCount(2, n => beats.push(n), { speak: false });
+  said[2].onend();
+  advance();
+  advance();
+  assert.deepEqual(beats, [1, 1, 2]);
+});
+
+test('muted, unavailable, failed, and stalled speech still light all ten cells', t => {
+  const { audio, said, advance } = narrator(t);
+  for (const mode of ['muted', 'failed', 'stalled', 'missing']) {
+    const beats = [];
+    audio.setMuted(mode === 'muted');
+    if (mode === 'missing') delete window.speechSynthesis;
+    audio.playCount(10, n => beats.push(n));
+    if (mode === 'failed') said.at(-1).onerror();
+    if (mode === 'stalled') advance(1900);
+    for (let n = 1; n <= 10; n++) advance();
+    assert.deepEqual(beats, [1,2,3,4,5,6,7,8,9,10], mode);
+  }
+  assert.equal(said.length, 2);
+});
