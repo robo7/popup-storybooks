@@ -1,6 +1,8 @@
 // story.js — Complete 1-10 Shape-Matched Bilingual (EN / ZH) Number Meadow curriculum + short playful toy-marimba chimes & natural speech.
 // Every number 1..10 has its own category with 2 addition + 2 subtraction lessons matched to the 3D block geometry.
 
+import { StoryVoice } from './story-voice.js?v=20261217-voice';
+
 export const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 export const NUMBER_WORDS_ZH = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 let _lastAnswerSlot = -1;
@@ -336,14 +338,15 @@ function playSoftBoop(ctx, fStart, fEnd, startTime, { vol = 0.14, dur = 0.1 } = 
   osc.stop(startTime + dur + 0.015);
 }
 
-/** Crisp ding chimes + natural bilingual (EN / ZH) Web Speech narration. */
+/** Storybook recordings first; system speech is a fallback for unsupported devices. */
 export class StoryAudio {
   constructor(lang = 'en') {
     this.lang = lang === 'zh' ? 'zh' : 'en';
     this.muted = false;
     this.unlocked = false;
     this.ctx = null;
-    this.cache = new Map();
+    this.recording = new StoryVoice();
+    this._lastSpeechEnd = -Infinity;
     this.scale = [72, 74, 76, 77, 79, 81, 83, 84, 86, 88];
     this.voices = { en: null, zh: null };
     this.pendingSpeech = null;
@@ -414,13 +417,13 @@ export class StoryAudio {
       } catch {
         // ignore
       }
-      if (firstUnlock && playPending && this.pendingSpeech && !this.muted) {
-        const pending = this.pendingSpeech;
-        this.pendingSpeech = null;
-        this.speak(pending.text, pending.opts);
-      } else if (!playPending) {
-        this.pendingSpeech = null;
-      }
+    }
+    if (firstUnlock && playPending && this.pendingSpeech && !this.muted) {
+      const pending = this.pendingSpeech;
+      this.pendingSpeech = null;
+      this.speak(pending.text, pending.opts);
+    } else if (!playPending) {
+      this.pendingSpeech = null;
     }
   }
 
@@ -438,15 +441,26 @@ export class StoryAudio {
     this._countRun = null;
   }
 
+  get narrating() {
+    return Boolean(this.recording.active || this._activeUtterance || this._speakTimer) ||
+      performance.now() - this._lastSpeechEnd < 320;
+  }
+
   cancelSpeech() {
     this._stopCount();
+    this._stopVoice();
+  }
+
+  _stopVoice() {
+    this.recording.stop();
     this.pendingSpeech = null;
     if (this._speakTimer) {
       clearTimeout(this._speakTimer);
       this._speakTimer = null;
     }
+    const active = this._activeUtterance;
     this._activeUtterance = null;
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (active && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
       } catch {
@@ -460,24 +474,35 @@ export class StoryAudio {
     this._utter(text, opts);
   }
 
-  _utter(text, { rate = null, pitch = 1.0, onStart, onDone } = {}) {
-    if (this.muted || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const finalRate = rate ?? (this.lang === 'zh' ? 0.96 : 0.94);
+  _utter(text, opts = {}) {
+    const interrupted = Boolean(this._activeUtterance);
+    this._stopVoice();
+    if (this.muted || !text || typeof window === 'undefined') return;
     if (!this.unlocked) {
-      this.pendingSpeech = { text, opts: { rate: finalRate, pitch } };
+      this.pendingSpeech = { text, opts };
+      return;
     }
+    const done = (ok) => {
+      this._lastSpeechEnd = performance.now();
+      opts.onDone?.(ok);
+    };
+    const fallback = () => this._synthesize(text, { ...opts, onDone: done }, interrupted);
+    const ctx = window.fetch && this.ensureCtx();
+    if (ctx?.decodeAudioData && this.recording.supports(this.lang)) {
+      this.recording.play(ctx, this.lang, text, opts.onStart, done, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  _synthesize(text, { rate, pitch = 1, onStart, onDone }, interrupted) {
+    if (!window.speechSynthesis) return onDone(false);
+    const finalRate = rate ?? (this.lang === 'zh' ? 0.96 : 0.94);
     try {
       const synth = window.speechSynthesis;
       if (!this.voices[this.lang]) this._pickVoices();
-      if (this._speakTimer) {
-        clearTimeout(this._speakTimer);
-        this._speakTimer = null;
-      }
-      const needsCancel = synth.speaking || synth.pending;
-      this._activeUtterance = null;
-      if (needsCancel) synth.cancel();
-
       const startUtterance = () => {
+        this._speakTimer = null;
         if (this.muted) return;
         try {
           if (synth.paused) synth.resume();
@@ -507,7 +532,7 @@ export class StoryAudio {
         }
       };
 
-      if (needsCancel) {
+      if (interrupted && (synth.speaking || synth.pending)) {
         this._speakTimer = setTimeout(startUtterance, 60);
       } else {
         startUtterance();
@@ -531,7 +556,8 @@ export class StoryAudio {
     const words = this.lang === 'zh' ? NUMBER_WORDS_ZH : NUMBER_WORDS;
     const run = this._countRun = {};
     let voiced = speak && !this.muted && this.unlocked &&
-      typeof window !== 'undefined' && Boolean(window.speechSynthesis);
+      typeof window !== 'undefined' && Boolean(window.speechSynthesis ||
+        (window.fetch && this.recording.supports(this.lang) && this.ensureCtx()?.decodeAudioData));
     const later = (fn, ms) => {
       clearTimeout(this._countTimer);
       this._countTimer = setTimeout(() => {
@@ -558,15 +584,14 @@ export class StoryAudio {
             this._stopCount();
             if (voiced) this.speak(UI_COPY[this.lang].meetIntro(n));
           }
-        }, Math.max(80, 520 - (performance.now() - displayedAt)));
+        }, Math.max(voiced && i === n ? 210 : 80, 520 - (performance.now() - displayedAt)));
       };
       if (!voiced) return finish(false);
       // No speech engine should be able to leave the child waiting indefinitely.
       later(() => {
-        this._activeUtterance = null;
-        try { window.speechSynthesis.cancel(); } catch { /* silent fallback */ }
+        this._stopVoice();
         finish(false);
-      }, 1850);
+      }, this.ctx?.decodeAudioData ? 4200 : 1850);
       this._utter(words[i], { onStart: show, onDone: finish });
     };
     if (delay > 0) later(() => count(1), delay);

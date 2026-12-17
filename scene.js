@@ -5,7 +5,7 @@ import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
 import { createHarness } from './harness.js?v=20261217-1';
 import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261217-1';
-import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep } from './story.js?v=20261217-1';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep } from './story.js?v=20261217-voice';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
@@ -1419,12 +1419,19 @@ function solvePracticeItem(num, btnEl = null) {
 
   if (hasNext) {
     const solvedIdx = state.practiceIndex;
-    state.autoNextTimer = setTimeout(() => {
+    // Give the answer (including a replay or language switch) room to finish.
+    // A broken audio driver must never freeze a lesson.
+    const deadline = performance.now() + 7500;
+    const advance = () => {
       state.autoNextTimer = null;
-      if (state.mode === 'practice' && state.practiceSub === 'quiz' && state.practiceIndex === solvedIdx) {
-        renderPracticeItem(solvedIdx + 1, { speak: true, immediate: true });
+      if (!bookOpen || state.mode !== 'practice' || state.practiceSub !== 'quiz' || state.practiceIndex !== solvedIdx) return;
+      if (audio.narrating && performance.now() < deadline) {
+        state.autoNextTimer = setTimeout(advance, 150);
+        return;
       }
-    }, 2100);
+      renderPracticeItem(solvedIdx + 1, { speak: true, immediate: true });
+    };
+    state.autoNextTimer = setTimeout(advance, 2100);
   }
 }
 
