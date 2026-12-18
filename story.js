@@ -681,14 +681,25 @@ export function getNumberSplits(n) {
   return Array.from({ length: n - 1 }, (_, i) => [i + 1, n - i - 1]);
 }
 
-/** Compute flush edge-to-edge centered X positions for two blocks merged into one whole. */
-export function mergedPairLayout(leftCols, rightCols, unit, scale = 1) {
+/** Compute flush edge-to-edge centered X positions and grounded badge X for two merged blocks. */
+export function mergedPairLayout(leftCols, rightCols, unit, scale = 1, leftRows = 1, rightRows = 1) {
   const wA = leftCols * unit * scale;
   const wB = rightCols * unit * scale;
   const seam = 0.04 * scale;
+  const leftX = -(wB + seam) / 2;
+  const rightX = (wA + seam) / 2;
+  let badgeX = 0;
+  if (leftRows > rightRows) {
+    const maxOnLeft = leftX + wA / 2 - 0.42 * scale;
+    badgeX = Math.max(leftX, Math.min(0, maxOnLeft));
+  } else if (rightRows > leftRows) {
+    const minOnRight = rightX - wB / 2 + 0.42 * scale;
+    badgeX = Math.min(rightX, Math.max(0, minOnRight));
+  }
   return {
-    leftX: -(wB + seam) / 2,
-    rightX: (wA + seam) / 2,
+    leftX,
+    rightX,
+    badgeX,
     totalWidth: wA + wB + seam,
   };
 }

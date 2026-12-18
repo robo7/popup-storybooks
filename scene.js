@@ -3,9 +3,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from './harness.js?v=20261218-2';
-import { UNIT, BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp, makeNumberlingCard } from './blocks.js?v=20261218-2';
-import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep, mergedPairLayout } from './story.js?v=20261218-2';
+import { createHarness } from './harness.js?v=20261218-3';
+import { UNIT, BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp, makeNumberlingCard } from './blocks.js?v=20261218-3';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep, mergedPairLayout } from './story.js?v=20261218-3';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
@@ -671,16 +671,29 @@ function getOrCreateProp(kind, slot = 0) {
 }
 
 /** Fold down old stage pieces cleanly and unfold new actors/operators/props onto the picnic mat. */
-function setStage({ actors = [], operator = null, props = [] }, immediate = false) {
+function setStage({ actors = [], operator = null, props = [] }, immediate = false, { upright = false } = {}) {
   // Reused actors must never retain light, height, tilt or merge overrides from a previous page.
   for (const old of activeStage) {
+    old.glide = null;
+    old.popAnim = null;
+    old.armTuck = null;
+    old.rideEntry = null;
     if (old.kind !== 'block') continue;
     old.node.userData.lightCells(0);
     old.node.userData.prism.position.y = 0;
     old.node.userData.prism.rotation.z = 0;
-    if (old.node.userData.leftArm) old.node.userData.leftArm.visible = true;
-    if (old.node.userData.rightArm) old.node.userData.rightArm.visible = true;
-    if (old.node.userData.numCard) old.node.userData.numCard.visible = true;
+    if (old.node.userData.leftArm) {
+      old.node.userData.leftArm.visible = true;
+      old.node.userData.leftArm.scale.setScalar(1);
+    }
+    if (old.node.userData.rightArm) {
+      old.node.userData.rightArm.visible = true;
+      old.node.userData.rightArm.scale.setScalar(1);
+    }
+    if (old.node.userData.numCard) {
+      old.node.userData.numCard.visible = true;
+      old.node.userData.numCard.scale.setScalar(1);
+    }
     old.hopping = false;
   }
   const nextEntries = [];
@@ -712,7 +725,7 @@ function setStage({ actors = [], operator = null, props = [] }, immediate = fals
   for (const old of activeStage) {
     if (!nextSet.has(old)) {
       if (immediate) {
-        old.hinge.set(0);
+        old.hinge.reset(0);
         old.hinge.group.visible = false;
         foldingOut.delete(old);
       } else {
@@ -738,14 +751,27 @@ function setStage({ actors = [], operator = null, props = [] }, immediate = fals
     entry.hinge.group.rotation.y = yaw;
     entry.node.scale.setScalar(sc);
     if (entry.kind === 'block') {
-      if (entry.node.userData.leftArm) entry.node.userData.leftArm.visible = true;
-      if (entry.node.userData.rightArm) entry.node.userData.rightArm.visible = true;
-      if (entry.node.userData.numCard) entry.node.userData.numCard.visible = true;
+      if (entry.node.userData.leftArm) {
+        entry.node.userData.leftArm.visible = true;
+        entry.node.userData.leftArm.scale.setScalar(1);
+      }
+      if (entry.node.userData.rightArm) {
+        entry.node.userData.rightArm.visible = true;
+        entry.node.userData.rightArm.scale.setScalar(1);
+      }
+      if (entry.node.userData.numCard) {
+        entry.node.userData.numCard.visible = true;
+        entry.node.userData.numCard.scale.setScalar(1);
+      }
     }
     entry.baseX = x;
     entry.baseZ = z;
     entry.glide = null;
-    H.fold(entry.hinge, bookOpen, baseDelay + i * 0.09);
+    entry.popAnim = null;
+    entry.armTuck = null;
+    entry.rideEntry = null;
+    if (upright) entry.hinge.reset(bookOpen ? 1 : 0);
+    else H.fold(entry.hinge, bookOpen, baseDelay + i * 0.09);
     activeStage.add(entry);
   });
 }
@@ -757,17 +783,35 @@ function triggerBlockHop(entry, delay = 0, counting = false) {
   entry.hopping = true;
 }
 
-/** Smooth horizontal hop-glide along the picnic mat for combine/split story animations. */
-function startBlockGlide(entry, targetX, duration = 0.95, { targetYaw = null } = {}) {
+/** Smooth horizontal hop-glide along the picnic mat for combine/split animations. */
+function startBlockGlide(entry, targetX, duration = 0.58, { targetYaw = null, arc = 0.24, fadeNumCard = false, onDone = null } = {}) {
   if (!entry) return;
   entry.glide = {
     x0: entry.hinge.group.position.x,
     x1: targetX,
     yaw0: entry.hinge.group.rotation.y,
     yaw1: targetYaw ?? entry.hinge.group.rotation.y,
+    arc,
+    fadeNumCard,
+    onDone,
     t: 0,
     dur: duration,
   };
+}
+
+/** Smoothly shrink an inner arm before blocks slide flush together. */
+function startArmTuck(entry, side, duration = 0.2) {
+  if (!entry || entry.kind !== 'block') return;
+  const arm = side === 'left' ? entry.node.userData.leftArm : entry.node.userData.rightArm;
+  if (!arm || !arm.visible) return;
+  entry.armTuck = { side, t: 0, dur: duration };
+}
+
+/** Springy scale-in pop for freshly merged badges & transformed answer blocks. */
+function startPopScale(entry, targetScale, duration = 0.3, { fromScale = 0.04, overshoot = 1.12 } = {}) {
+  if (!entry) return;
+  entry.node.scale.setScalar(Math.max(0.001, targetScale * fromScale));
+  entry.popAnim = { targetScale, fromScale, overshoot, t: 0, dur: duration };
 }
 
 function updateStageAnimations(t, dt) {
@@ -779,8 +823,19 @@ function updateStageAnimations(t, dt) {
     }
   }
 
-  // Cheerful paper hop, glide & arm wave (rotation & gentle lift, never squash-stretch!)
+  // Cheerful paper tuck, glide, pop & arm wave (rotation & gentle lift, never body squash-stretch!)
   for (const entry of activeStage) {
+    if (entry.armTuck) {
+      entry.armTuck.t += dt;
+      const u = Math.min(1, entry.armTuck.t / entry.armTuck.dur);
+      const arm = entry.armTuck.side === 'left' ? entry.node.userData.leftArm : entry.node.userData.rightArm;
+      if (arm) {
+        arm.scale.setScalar(Math.max(0.001, 1 - u * u));
+        if (u >= 1) arm.visible = false;
+      }
+      if (u >= 1) entry.armTuck = null;
+    }
+
     if (entry.glide) {
       entry.glide.t += dt;
       const u = Math.min(1, entry.glide.t / entry.glide.dur);
@@ -788,14 +843,45 @@ function updateStageAnimations(t, dt) {
       entry.hinge.group.position.x = entry.glide.x0 + (entry.glide.x1 - entry.glide.x0) * ease;
       entry.hinge.group.rotation.y = entry.glide.yaw0 + (entry.glide.yaw1 - entry.glide.yaw0) * ease;
       if (entry.kind === 'block') {
-        entry.node.userData.prism.position.y = Math.sin(u * Math.PI) * 0.45;
+        entry.node.userData.prism.position.y = Math.sin(u * Math.PI) * entry.glide.arc;
+        if (entry.glide.fadeNumCard && entry.node.userData.numCard && u > 0.68) {
+          const k = Math.max(0.001, 1 - (u - 0.68) / 0.32);
+          entry.node.userData.numCard.scale.setScalar(k);
+        }
       }
       if (u >= 1) {
         entry.hinge.group.position.x = entry.glide.x1;
         entry.hinge.group.rotation.y = entry.glide.yaw1;
         if (entry.kind === 'block') entry.node.userData.prism.position.y = 0;
+        const done = entry.glide.onDone;
         entry.glide = null;
+        done?.();
       }
+    }
+
+    if (entry.popAnim) {
+      entry.popAnim.t += dt;
+      const u = Math.min(1, entry.popAnim.t / entry.popAnim.dur);
+      const { targetScale, fromScale, overshoot } = entry.popAnim;
+      let s;
+      if (u < 0.65) {
+        const k = 1 - Math.pow(1 - u / 0.65, 3);
+        s = fromScale + (overshoot - fromScale) * k;
+      } else {
+        const k = (u - 0.65) / 0.35;
+        const ease = k * k * (3 - 2 * k);
+        s = overshoot + (1 - overshoot) * ease;
+      }
+      entry.node.scale.setScalar(Math.max(0.001, targetScale * s));
+      if (u >= 1) {
+        entry.node.scale.setScalar(targetScale);
+        entry.popAnim = null;
+      }
+    }
+
+    if (entry.kind === 'badge' && entry.rideEntry) {
+      entry.hinge.group.position.y =
+        entry.baseY + entry.rideEntry.node.userData.prism.position.y * entry.rideScale;
     }
 
     if (entry.kind !== 'block') continue;
@@ -898,6 +984,8 @@ const state = {
   practiceTopicsOpen: false,
   solvedIds: new Set(),
   autoNextTimer: null,
+  practiceTransformTimer: null,
+  practiceTransformRun: null,
   // Custom Add & Subtract inside Practice
   customA: 3,
   customOp: '+',
@@ -917,7 +1005,14 @@ function numWord(n) {
   return state.lang === 'zh' ? NUMBER_WORDS_ZH[n] : NUMBER_WORDS[n];
 }
 
+function clearPracticeTransform() {
+  clearTimeout(state.practiceTransformTimer);
+  state.practiceTransformTimer = null;
+  state.practiceTransformRun = null;
+}
+
 function clearAutoNext() {
+  clearPracticeTransform();
   if (state.autoNextTimer) {
     clearTimeout(state.autoNextTimer);
     state.autoNextTimer = null;
@@ -1360,42 +1455,53 @@ function triggerMeetMerge(run, n, a, b, sc) {
   }
   if (!leftEntry || !rightEntry) return;
 
+  // Phase A: fold '+' out of the way and tuck inner arms smoothly before sliding
   if (opEntry) {
     activeStage.delete(opEntry);
     foldingOut.add(opEntry);
     H.fold(opEntry.hinge, false, 0);
   }
+  startArmTuck(leftEntry, 'right', 0.2);
+  startArmTuck(rightEntry, 'left', 0.2);
 
-  // Hide touching inner arms so joined blocks meet cleanly edge-to-edge
-  if (leftEntry.node.userData.rightArm) leftEntry.node.userData.rightArm.visible = false;
-  if (rightEntry.node.userData.leftArm) rightEntry.node.userData.leftArm.visible = false;
-
-  const { leftX, rightX } = mergedPairLayout(BLOCK_SPECS[a].cols, BLOCK_SPECS[b].cols, UNIT, sc);
-  leftEntry.baseX = leftX;
-  rightEntry.baseX = rightX;
-  startBlockGlide(leftEntry, leftX, 0.62, { targetYaw: 0 });
-  startBlockGlide(rightEntry, rightX, 0.62, { targetYaw: 0 });
-
+  // Phase B: after '+' clears, glide flush together and reveal unified upright badge on exact arrival
   state.meetBadgeTimer = setTimeout(() => {
     state.meetBadgeTimer = null;
     if (state.meetMergeRun !== run || !bookOpen || state.mode !== 'meet' || !state.meetMerged) return;
-    if (leftEntry.node.userData.numCard) leftEntry.node.userData.numCard.visible = false;
-    if (rightEntry.node.userData.numCard) rightEntry.node.userData.numCard.visible = false;
 
-    const topY = Math.max(BLOCK_SPECS[a].rows, BLOCK_SPECS[b].rows) * UNIT * sc + 0.04;
-    const badge = getOrCreateWholeBadge(n);
-    foldingOut.delete(badge);
-    badge.hinge.group.visible = true;
-    badge.hinge.group.position.set(0, topY, -3.35);
-    badge.hinge.group.rotation.y = 0;
-    badge.node.scale.setScalar(sc);
-    H.fold(badge.hinge, true, 0);
-    activeStage.add(badge);
+    const { leftX, rightX, badgeX } = mergedPairLayout(
+      BLOCK_SPECS[a].cols, BLOCK_SPECS[b].cols, UNIT, sc,
+      BLOCK_SPECS[a].rows, BLOCK_SPECS[b].rows,
+    );
+    leftEntry.baseX = leftX;
+    rightEntry.baseX = rightX;
 
-    audio.chimeDing(88);
-    triggerBlockHop(leftEntry, 0, true);
-    triggerBlockHop(rightEntry, 0, true);
-  }, 540);
+    const onArrive = () => {
+      if (state.meetMergeRun !== run || !bookOpen || state.mode !== 'meet' || !state.meetMerged) return;
+      if (leftEntry.node.userData.numCard) leftEntry.node.userData.numCard.visible = false;
+      if (rightEntry.node.userData.numCard) rightEntry.node.userData.numCard.visible = false;
+
+      const topY = Math.max(BLOCK_SPECS[a].rows, BLOCK_SPECS[b].rows) * UNIT * sc + 0.02;
+      const badge = getOrCreateWholeBadge(n);
+      foldingOut.delete(badge);
+      badge.hinge.group.visible = true;
+      badge.hinge.group.position.set(badgeX, topY, -3.35);
+      badge.hinge.group.rotation.y = 0;
+      badge.hinge.reset(bookOpen ? 1 : 0);
+      badge.baseY = topY;
+      badge.rideEntry = BLOCK_SPECS[a].rows >= BLOCK_SPECS[b].rows ? leftEntry : rightEntry;
+      badge.rideScale = sc;
+      startPopScale(badge, sc, 0.32, { fromScale: 0.05, overshoot: 1.14 });
+      activeStage.add(badge);
+
+      audio.chimeDing(88);
+      triggerBlockHop(leftEntry, 0, true);
+      triggerBlockHop(rightEntry, 0, true);
+    };
+
+    startBlockGlide(leftEntry, leftX, 0.56, { targetYaw: 0, arc: 0.24, fadeNumCard: true });
+    startBlockGlide(rightEntry, rightX, 0.56, { targetYaw: 0, arc: 0.24, fadeNumCard: true, onDone: onArrive });
+  }, 220);
 }
 
 function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
@@ -1525,6 +1631,52 @@ function handlePracticeChoice(num, btnEl) {
   }
 }
 
+function playPracticeTransform(op, answerStage) {
+  clearPracticeTransform();
+  const run = state.practiceTransformRun = {};
+
+  let leftEntry = null;
+  let rightEntry = null;
+  let opEntry = null;
+  for (const entry of activeStage) {
+    if (entry.kind === 'block') {
+      if (!leftEntry) leftEntry = entry;
+      else if (!rightEntry) rightEntry = entry;
+    } else if (entry.kind === 'op') {
+      opEntry = entry;
+    }
+  }
+
+  if (opEntry) {
+    activeStage.delete(opEntry);
+    foldingOut.add(opEntry);
+    H.fold(opEntry.hinge, false, 0);
+  }
+  if (op === '+' && leftEntry && rightEntry) {
+    startArmTuck(leftEntry, 'right', 0.16);
+    startArmTuck(rightEntry, 'left', 0.16);
+    startBlockGlide(leftEntry, -0.55, 0.42, { targetYaw: 0, arc: 0.22, fadeNumCard: true });
+    startBlockGlide(rightEntry, 0.55, 0.42, { targetYaw: 0, arc: 0.22, fadeNumCard: true });
+  } else if (op === '-' && leftEntry && rightEntry) {
+    startBlockGlide(rightEntry, rightEntry.hinge.group.position.x + 3.4, 0.38, { arc: 0.26 });
+    activeStage.delete(rightEntry);
+    foldingOut.add(rightEntry);
+    H.fold(rightEntry.hinge, false, 0.12);
+    startBlockGlide(leftEntry, 0, 0.42, { targetYaw: 0, arc: 0.18, fadeNumCard: true });
+  }
+
+  state.practiceTransformTimer = setTimeout(() => {
+    state.practiceTransformTimer = null;
+    if (state.practiceTransformRun !== run || !bookOpen || state.mode !== 'practice') return;
+    setStage(answerStage, true, { upright: true });
+    for (const entry of activeStage) {
+      if (entry.kind !== 'block') continue;
+      startPopScale(entry, entry.node.scale.x, 0.34, { fromScale: 0.12, overshoot: 1.1 });
+      triggerBlockHop(entry, 0.04, true);
+    }
+  }, 450);
+}
+
 function solvePracticeItem(num, btnEl = null) {
   clearAutoNext();
   const item = ALL_LESSONS[state.practiceIndex];
@@ -1543,12 +1695,9 @@ function solvePracticeItem(num, btnEl = null) {
     ui.practiceInlineNext.hidden = !hasNext;
   }
 
-  setStage(item.answerStage, false);
+  playPracticeTransform(item.op, item.answerStage);
   audio.cancelSpeech();
   audio.chimeCelebrate();
-  for (const entry of activeStage) {
-    if (entry.kind === 'block') triggerBlockHop(entry, 0.32);
-  }
   audio.speakSequence([loc(item.solvedSpeak)], { delay: 500 });
 
   if (hasNext) {
@@ -1563,7 +1712,7 @@ function solvePracticeItem(num, btnEl = null) {
         state.autoNextTimer = setTimeout(advance, 150);
         return;
       }
-      renderPracticeItem(solvedIdx + 1, { speak: true, immediate: true });
+      renderPracticeItem(solvedIdx + 1, { speak: true, immediate: false });
     };
     state.autoNextTimer = setTimeout(advance, 2600);
   }
@@ -1625,12 +1774,9 @@ function renderCustomMath({ speak = true, immediate = true, edited = null } = {}
         state.customSolved = true;
         btn.classList.add('correct');
         ui.practiceEq.textContent = `${state.customA} ${opGlyph} ${state.customB} = ${ans}`;
-        setStage(buildCustomAnswerStage(ans), false);
+        playPracticeTransform(state.customOp, buildCustomAnswerStage(ans));
         audio.cancelSpeech();
         audio.chimeCelebrate();
-        for (const entry of activeStage) {
-          if (entry.kind === 'block') triggerBlockHop(entry, 0.32);
-        }
         audio.speakSequence([t().playCorrect(state.customA, state.customOp, state.customB, ans)], { delay: 500 });
       } else {
         audio.cancelSpeech();

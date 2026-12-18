@@ -190,9 +190,9 @@ test('speakSequence delays after chime, chains lines, and cancels cleanly', t =>
   assert.equal(said.length, 2);
 });
 
-test('mergedPairLayout joins uneven and symmetric pairs centered at x=0 with minimal seam', () => {
+test('mergedPairLayout joins uneven and symmetric pairs centered at x=0 with grounded badgeX', () => {
   const u = 1.38;
-  const asym = mergedPairLayout(2, 1, u, 1); // 4 (2 cols) + 1 (1 col)
+  const asym = mergedPairLayout(2, 1, u, 1, 2, 1); // 4 (2x2) + 1 (1x1)
   assert.ok(asym.leftX < 0 && asym.rightX > 0);
   const leftOuter = asym.leftX - (2 * u) / 2;
   const leftInner = asym.leftX + (2 * u) / 2;
@@ -200,7 +200,16 @@ test('mergedPairLayout joins uneven and symmetric pairs centered at x=0 with min
   const rightOuter = asym.rightX + (1 * u) / 2;
   assert.ok(Math.abs(leftOuter + rightOuter) < 1e-9);
   assert.ok(Math.abs((rightInner - leftInner) - 0.04) < 1e-9);
+  assert.ok(asym.badgeX >= asym.leftX && asym.badgeX <= 0);
 
-  const sym = mergedPairLayout(1, 1, u, 0.92); // scaled 5 = 2 + 3 or 2 + 2
+  const tallLeft = mergedPairLayout(1, 1, u, 1, 3, 1); // 3 (1x3) + 1 (1x1)
+  assert.ok(tallLeft.badgeX < 0 && tallLeft.badgeX >= tallLeft.leftX);
+  assert.ok(tallLeft.badgeX <= tallLeft.leftX + u / 2 - 0.41);
+
+  const tallRight = mergedPairLayout(1, 1, u, 0.92, 2, 3); // 2 (1x2) + 3 (1x3)
+  assert.ok(tallRight.badgeX > 0 && tallRight.badgeX <= tallRight.rightX);
+
+  const sym = mergedPairLayout(1, 1, u, 1, 2, 2); // 2 + 2
   assert.ok(Math.abs(sym.leftX + sym.rightX) < 1e-9);
+  assert.equal(sym.badgeX, 0);
 });
