@@ -60,6 +60,7 @@ export class StoryVoice {
       onFallback();
     };
     token.timer = setTimeout(fallback, 2500);
+    let clipDuration = 0;
     try {
       const index = await cached(this.indexes, lang, () =>
         load(new URL('./voices/' + lang + '.json?v=20261217-voice', import.meta.url), true));
@@ -67,6 +68,7 @@ export class StoryVoice {
       const clip = index[text];
       if (!Array.isArray(clip)) return fallback();
       const [name, start, duration] = clip;
+      clipDuration = duration;
       const key = lang + '/' + name;
       const buffer = await cached(this.packs, key, () =>
         load(new URL('./voices/' + key, import.meta.url), false, ctx));
@@ -90,6 +92,6 @@ export class StoryVoice {
     } catch {
       return fallback();
     }
-    onStart?.();
+    onStart?.(clipDuration);
   }
 }

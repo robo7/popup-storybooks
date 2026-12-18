@@ -3,9 +3,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from './harness.js?v=20261218-3';
-import { UNIT, BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp, makeNumberlingCard } from './blocks.js?v=20261218-3';
-import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep, mergedPairLayout } from './story.js?v=20261218-3';
+import { createHarness } from './harness.js?v=20261218-4';
+import { UNIT, BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp, makeNumberlingCard } from './blocks.js?v=20261218-4';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep, mergedPairLayout, splitMergeDelay, nextCustomPair } from './story.js?v=20261218-4';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
@@ -1069,7 +1069,6 @@ const ui = {
   practiceCatStrip: document.getElementById('practice-cat-strip'),
   practiceOpTag: document.getElementById('practice-op-tag'),
   practiceChoices: document.getElementById('practice-choices'),
-  practiceInlineNext: document.getElementById('practice-inline-next'),
   practiceBtnPrev: document.getElementById('practice-btn-prev'),
   practiceBtnNext: document.getElementById('practice-btn-next'),
   practiceDots: document.getElementById('practice-dots'),
@@ -1081,6 +1080,7 @@ const ui = {
   customBDec: document.getElementById('custom-b-dec'),
   customBVal: document.getElementById('custom-b-val'),
   customBInc: document.getElementById('custom-b-inc'),
+  customBtnNext: document.getElementById('custom-btn-next'),
   customChoices: document.getElementById('custom-choices'),
 };
 
@@ -1327,7 +1327,8 @@ function applyStaticCopy() {
   if (ui.modePracticeBtn) ui.modePracticeBtn.textContent = c.modePractice;
   if (ui.practiceTabQuiz) ui.practiceTabQuiz.textContent = c.practiceTabQuiz;
   if (ui.practiceTabCustom) ui.practiceTabCustom.textContent = c.practiceTabCustom;
-  if (ui.practiceInlineNext) ui.practiceInlineNext.textContent = `${c.next} ›`;
+  if (ui.practiceBtnNext) ui.practiceBtnNext.textContent = `${c.next} ›`;
+  if (ui.customBtnNext) ui.customBtnNext.textContent = `${c.next} ›`;
   setPracticeTopicsOpen(state.practiceTopicsOpen);
   syncSoundIcons();
   syncTapReadPill();
@@ -1455,16 +1456,16 @@ function triggerMeetMerge(run, n, a, b, sc) {
   }
   if (!leftEntry || !rightEntry) return;
 
-  // Phase A: fold '+' out of the way and tuck inner arms smoothly before sliding
+  // Phase A: fold '+' out of the way and tuck inner arms briskly
   if (opEntry) {
     activeStage.delete(opEntry);
     foldingOut.add(opEntry);
     H.fold(opEntry.hinge, false, 0);
   }
-  startArmTuck(leftEntry, 'right', 0.2);
-  startArmTuck(rightEntry, 'left', 0.2);
+  startArmTuck(leftEntry, 'right', 0.12);
+  startArmTuck(rightEntry, 'left', 0.12);
 
-  // Phase B: after '+' clears, glide flush together and reveal unified upright badge on exact arrival
+  // Phase B: glide flush together in sync with "equals" and pop unified upright badge on arrival
   state.meetBadgeTimer = setTimeout(() => {
     state.meetBadgeTimer = null;
     if (state.meetMergeRun !== run || !bookOpen || state.mode !== 'meet' || !state.meetMerged) return;
@@ -1491,7 +1492,7 @@ function triggerMeetMerge(run, n, a, b, sc) {
       badge.baseY = topY;
       badge.rideEntry = BLOCK_SPECS[a].rows >= BLOCK_SPECS[b].rows ? leftEntry : rightEntry;
       badge.rideScale = sc;
-      startPopScale(badge, sc, 0.32, { fromScale: 0.05, overshoot: 1.14 });
+      startPopScale(badge, sc, 0.26, { fromScale: 0.05, overshoot: 1.14 });
       activeStage.add(badge);
 
       audio.chimeDing(88);
@@ -1499,9 +1500,9 @@ function triggerMeetMerge(run, n, a, b, sc) {
       triggerBlockHop(rightEntry, 0, true);
     };
 
-    startBlockGlide(leftEntry, leftX, 0.56, { targetYaw: 0, arc: 0.24, fadeNumCard: true });
-    startBlockGlide(rightEntry, rightX, 0.56, { targetYaw: 0, arc: 0.24, fadeNumCard: true, onDone: onArrive });
-  }, 220);
+    startBlockGlide(leftEntry, leftX, 0.36, { targetYaw: 0, arc: 0.2, fadeNumCard: true });
+    startBlockGlide(rightEntry, rightX, 0.36, { targetYaw: 0, arc: 0.2, fadeNumCard: true, onDone: onArrive });
+  }, 90);
 }
 
 function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
@@ -1540,19 +1541,27 @@ function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
     if (speak && !audio.muted && audio.unlocked) {
       audio.chimeDing();
       audio.speak(t().meetSplitSpeak(state.meetN, a, b), {
-        onDone: () => {
+        onStart: (durationMs) => {
           if (state.meetMergeRun !== run) return;
           clearTimeout(state.meetMergeTimer);
-          state.meetMergeTimer = setTimeout(() => triggerMeetMerge(run, state.meetN, a, b, sc), 180);
+          state.meetMergeTimer = setTimeout(
+            () => triggerMeetMerge(run, state.meetN, a, b, sc),
+            splitMergeDelay(durationMs, state.lang),
+          );
+        },
+        onDone: () => {
+          if (state.meetMergeRun !== run || state.meetMerged) return;
+          clearTimeout(state.meetMergeTimer);
+          triggerMeetMerge(run, state.meetN, a, b, sc);
         },
       });
-      state.meetMergeTimer = setTimeout(() => triggerMeetMerge(run, state.meetN, a, b, sc), 4200);
+      state.meetMergeTimer = setTimeout(() => triggerMeetMerge(run, state.meetN, a, b, sc), 1800);
     } else {
       if (speak && !audio.muted) {
         audio.chimeDing();
         audio.speak(t().meetSplitSpeak(state.meetN, a, b));
       }
-      state.meetMergeTimer = setTimeout(() => triggerMeetMerge(run, state.meetN, a, b, sc), 1200);
+      state.meetMergeTimer = setTimeout(() => triggerMeetMerge(run, state.meetN, a, b, sc), 550);
     }
   } else {
     setStage({
@@ -1601,9 +1610,7 @@ function renderPracticeItem(idx, { speak = true, immediate = false } = {}) {
   const hasNext = state.practiceIndex < ALL_LESSONS.length - 1;
   ui.practiceBtnPrev.disabled = state.practiceIndex === 0;
   ui.practiceBtnNext.disabled = !hasNext;
-  if (ui.practiceInlineNext) {
-    ui.practiceInlineNext.hidden = !(state.practiceSolved && hasNext);
-  }
+  ui.practiceBtnNext.classList.toggle('is-ready', state.practiceSolved && hasNext);
 
   setStage(state.practiceSolved ? item.answerStage : item.stage, immediate);
   if (speak) audio.speak(state.practiceSolved ? loc(item.solvedSpeak) : loc(item.askSpeak));
@@ -1653,16 +1660,16 @@ function playPracticeTransform(op, answerStage) {
     H.fold(opEntry.hinge, false, 0);
   }
   if (op === '+' && leftEntry && rightEntry) {
-    startArmTuck(leftEntry, 'right', 0.16);
-    startArmTuck(rightEntry, 'left', 0.16);
-    startBlockGlide(leftEntry, -0.55, 0.42, { targetYaw: 0, arc: 0.22, fadeNumCard: true });
-    startBlockGlide(rightEntry, 0.55, 0.42, { targetYaw: 0, arc: 0.22, fadeNumCard: true });
+    startArmTuck(leftEntry, 'right', 0.12);
+    startArmTuck(rightEntry, 'left', 0.12);
+    startBlockGlide(leftEntry, -0.55, 0.36, { targetYaw: 0, arc: 0.2, fadeNumCard: true });
+    startBlockGlide(rightEntry, 0.55, 0.36, { targetYaw: 0, arc: 0.2, fadeNumCard: true });
   } else if (op === '-' && leftEntry && rightEntry) {
-    startBlockGlide(rightEntry, rightEntry.hinge.group.position.x + 3.4, 0.38, { arc: 0.26 });
+    startBlockGlide(rightEntry, rightEntry.hinge.group.position.x + 3.4, 0.34, { arc: 0.22 });
     activeStage.delete(rightEntry);
     foldingOut.add(rightEntry);
-    H.fold(rightEntry.hinge, false, 0.12);
-    startBlockGlide(leftEntry, 0, 0.42, { targetYaw: 0, arc: 0.18, fadeNumCard: true });
+    H.fold(rightEntry.hinge, false, 0.1);
+    startBlockGlide(leftEntry, 0, 0.36, { targetYaw: 0, arc: 0.16, fadeNumCard: true });
   }
 
   state.practiceTransformTimer = setTimeout(() => {
@@ -1671,10 +1678,10 @@ function playPracticeTransform(op, answerStage) {
     setStage(answerStage, true, { upright: true });
     for (const entry of activeStage) {
       if (entry.kind !== 'block') continue;
-      startPopScale(entry, entry.node.scale.x, 0.34, { fromScale: 0.12, overshoot: 1.1 });
+      startPopScale(entry, entry.node.scale.x, 0.3, { fromScale: 0.12, overshoot: 1.1 });
       triggerBlockHop(entry, 0.04, true);
     }
-  }, 450);
+  }, 400);
 }
 
 function solvePracticeItem(num, btnEl = null) {
@@ -1691,9 +1698,7 @@ function solvePracticeItem(num, btnEl = null) {
 
   ui.practiceEq.textContent = item.solvedEq;
   const hasNext = state.practiceIndex < ALL_LESSONS.length - 1;
-  if (ui.practiceInlineNext) {
-    ui.practiceInlineNext.hidden = !hasNext;
-  }
+  ui.practiceBtnNext?.classList.toggle('is-ready', hasNext);
 
   playPracticeTransform(item.op, item.answerStage);
   audio.cancelSpeech();
@@ -1759,6 +1764,7 @@ function renderCustomMath({ speak = true, immediate = true, edited = null } = {}
   if (ui.customAInc) ui.customAInc.disabled = state.customA >= 9;
   if (ui.customBDec) ui.customBDec.disabled = state.customB <= 1;
   if (ui.customBInc) ui.customBInc.disabled = state.customB >= 9;
+  ui.customBtnNext?.classList.remove('is-ready');
   ui.practiceEq.textContent = `${state.customA} ${opGlyph} ${state.customB} = ?`;
 
   const minChoice = state.customOp === '+' ? 2 : 0;
@@ -1773,6 +1779,7 @@ function renderCustomMath({ speak = true, immediate = true, edited = null } = {}
       if (num === ans) {
         state.customSolved = true;
         btn.classList.add('correct');
+        ui.customBtnNext?.classList.add('is-ready');
         ui.practiceEq.textContent = `${state.customA} ${opGlyph} ${state.customB} = ${ans}`;
         playPracticeTransform(state.customOp, buildCustomAnswerStage(ans));
         audio.cancelSpeech();
@@ -1891,7 +1898,12 @@ ui.practiceTabQuiz?.addEventListener('click', () => switchPracticeSub('quiz'));
 ui.practiceTabCustom?.addEventListener('click', () => switchPracticeSub('custom'));
 ui.practiceBtnPrev?.addEventListener('click', () => renderPracticeItem(state.practiceIndex - 1, { speak: true, immediate: true }));
 ui.practiceBtnNext?.addEventListener('click', () => renderPracticeItem(state.practiceIndex + 1, { speak: true, immediate: true }));
-ui.practiceInlineNext?.addEventListener('click', () => renderPracticeItem(state.practiceIndex + 1, { speak: true, immediate: true }));
+ui.customBtnNext?.addEventListener('click', () => {
+  const [nextA, nextB] = nextCustomPair(state.customOp, state.customA, state.customB);
+  state.customA = nextA;
+  state.customB = nextB;
+  renderCustomMath({ speak: true, immediate: false });
+});
 
 // Custom Add & Subtract steppers inside Practice (both boxes allow 1..9; speak on any change)
 ui.customADec?.addEventListener('click', () => {

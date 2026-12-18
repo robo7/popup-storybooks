@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio,
   getNumberSplits, cycleSplit, swipeStep, makeChoices, mergedPairLayout,
+  splitMergeDelay, nextCustomPair,
 } from '../story.js';
 
 test('1–10: cycle through every ordered positive sum and back to the whole', () => {
@@ -212,4 +213,23 @@ test('mergedPairLayout joins uneven and symmetric pairs centered at x=0 with gro
   const sym = mergedPairLayout(1, 1, u, 1, 2, 2); // 2 + 2
   assert.ok(Math.abs(sym.leftX + sym.rightX) < 1e-9);
   assert.equal(sym.badgeX, 0);
+});
+
+test('splitMergeDelay syncs with equals/等于 and nextCustomPair generates varied 1..9 pairs', () => {
+  assert.equal(splitMergeDelay(1820, 'en'), 801);
+  assert.equal(splitMergeDelay(1320, 'zh'), 554);
+  assert.equal(splitMergeDelay(4000, 'en'), 820);
+  assert.equal(splitMergeDelay(500, 'zh'), 420);
+  assert.equal(splitMergeDelay(undefined, 'en'), 640);
+  assert.equal(splitMergeDelay(undefined, 'zh'), 540);
+
+  for (let i = 0; i < 20; i++) {
+    const [aAdd, bAdd] = nextCustomPair('+', 3, 2);
+    assert.ok(aAdd >= 1 && aAdd <= 9 && bAdd >= 1 && bAdd <= 9);
+    assert.ok(!(aAdd === 3 && bAdd === 2));
+
+    const [aSub, bSub] = nextCustomPair('-', 5, 2);
+    assert.ok(aSub >= 1 && aSub <= 9 && bSub >= 1 && bSub <= 9 && aSub >= bSub);
+    assert.ok(!(aSub === 5 && bSub === 2));
+  }
 });

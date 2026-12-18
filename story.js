@@ -1,7 +1,7 @@
 // story.js — Complete 1-10 Shape-Matched Bilingual (EN / ZH) Number Meadow curriculum + short playful toy-marimba chimes & natural speech.
 // Every number 1..10 has its own category with 2 addition + 2 subtraction lessons matched to the 3D block geometry.
 
-import { StoryVoice } from './story-voice.js?v=20261217-voice';
+import { StoryVoice } from './story-voice.js?v=20261218-4';
 
 export const NUMBER_WORDS = [
   'Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
@@ -702,6 +702,28 @@ export function mergedPairLayout(leftCols, rightCols, unit, scale = 1, leftRows 
     badgeX,
     totalWidth: wA + wB + seam,
   };
+}
+
+/** Milliseconds after speech start when "equals" / "等于" begins, so merge runs in sync with it. */
+export function splitMergeDelay(durationMs, lang = 'en') {
+  if (typeof durationMs === 'number' && durationMs > 0) {
+    const ratio = lang === 'zh' ? 0.42 : 0.44;
+    return Math.round(Math.max(420, Math.min(820, durationMs * ratio)));
+  }
+  return lang === 'zh' ? 540 : 640;
+}
+
+/** Pick a fresh random (a, b) in 1..9 for Add & Subtract that differs from the current pair. */
+export function nextCustomPair(op, prevA, prevB) {
+  const pairs = [];
+  for (let a = 1; a <= 9; a++) {
+    for (let b = 1; b <= 9; b++) {
+      if (op === '-' && b > a) continue;
+      if (a === prevA && b === prevB) continue;
+      pairs.push([a, b]);
+    }
+  }
+  return pairs[Math.floor(Math.random() * pairs.length)] || [prevA, prevB];
 }
 
 // Index zero is the whole number; each next position is the left addend.
