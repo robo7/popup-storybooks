@@ -3,9 +3,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from './harness.js?v=20261217-1';
-import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261217-1';
-import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep } from './story.js?v=20261217-voice';
+import { createHarness } from './harness.js?v=20261218-1';
+import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261218-1';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep } from './story.js?v=20261218-1';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
@@ -936,9 +936,13 @@ const ui = {
   practiceBtnNext: document.getElementById('practice-btn-next'),
   practiceDots: document.getElementById('practice-dots'),
   // Custom Add & Subtract controls inside Practice
+  customADec: document.getElementById('custom-a-dec'),
   customAVal: document.getElementById('custom-a-val'),
+  customAInc: document.getElementById('custom-a-inc'),
   customOpBtn: document.getElementById('custom-op-btn'),
+  customBDec: document.getElementById('custom-b-dec'),
   customBVal: document.getElementById('custom-b-val'),
+  customBInc: document.getElementById('custom-b-inc'),
   customChoices: document.getElementById('custom-choices'),
 };
 
@@ -1231,9 +1235,26 @@ ui.btnLang?.addEventListener('click', () => {
 
 applyStaticCopy();
 
+function choiceColor(num) {
+  if (num === 0) return '#7a6c5d';
+  if (num === 10) return '#cc4b37';
+  return BLOCK_SPECS[num]?.color ?? BLOCK_SPECS[num - 10]?.color ?? '#cc4b37';
+}
+
 function renderDotsHtml(n, color) {
-  let html = '<span class="dot-grid">';
-  for (let i = 0; i < n; i++) {
+  if (n <= 0) return '<span class="dot-grid"></span>';
+  if (n <= 10) {
+    let html = '<span class="dot-grid">';
+    for (let i = 0; i < n; i++) {
+      html += `<span class="count-dot" style="background:${color}"></span>`;
+    }
+    return html + '</span>';
+  }
+  let html = '<span class="dot-grid is-teen">';
+  for (let i = 0; i < 10; i++) {
+    html += '<span class="count-dot" style="background:#cc4b37"></span>';
+  }
+  for (let i = 10; i < n; i++) {
     html += `<span class="count-dot" style="background:${color}"></span>`;
   }
   return html + '</span>';
@@ -1381,14 +1402,12 @@ function handlePracticeChoice(num, btnEl) {
   if (num === item.answer) {
     solvePracticeItem(num, btnEl);
   } else {
-    audio.chimeNudge();
+    audio.cancelSpeech();
+    audio.chimePity();
     btnEl.classList.remove('nudge');
     void btnEl.offsetWidth;
     btnEl.classList.add('nudge');
-    const hint = item.kind === 'sub'
-      ? t().practiceHintSub(item.a, item.b)
-      : t().practiceHintAdd;
-    audio.speak(hint);
+    audio.speakSequence([t().playTryAgainSpeak, loc(item.askSpeak)], { delay: 480, gap: 260 });
   }
 }
 
@@ -1411,17 +1430,18 @@ function solvePracticeItem(num, btnEl = null) {
   }
 
   setStage(item.answerStage, false);
+  audio.cancelSpeech();
   audio.chimeCelebrate();
   for (const entry of activeStage) {
     if (entry.kind === 'block') triggerBlockHop(entry, 0.32);
   }
-  audio.speak(loc(item.solvedSpeak));
+  audio.speakSequence([loc(item.solvedSpeak)], { delay: 500 });
 
   if (hasNext) {
     const solvedIdx = state.practiceIndex;
-    // Give the answer (including a replay or language switch) room to finish.
+    // Give the celebration sound + answer speech room to finish before advancing.
     // A broken audio driver must never freeze a lesson.
-    const deadline = performance.now() + 7500;
+    const deadline = performance.now() + 8500;
     const advance = () => {
       state.autoNextTimer = null;
       if (!bookOpen || state.mode !== 'practice' || state.practiceSub !== 'quiz' || state.practiceIndex !== solvedIdx) return;
@@ -1431,25 +1451,40 @@ function solvePracticeItem(num, btnEl = null) {
       }
       renderPracticeItem(solvedIdx + 1, { speak: true, immediate: true });
     };
-    state.autoNextTimer = setTimeout(advance, 2100);
+    state.autoNextTimer = setTimeout(advance, 2600);
   }
 }
 
 // ---- 9c. Custom Add & Subtract inside Practice ----
-function clampCustomEquation() {
-  if (state.customOp === '+') {
-    if (state.customA > 9) state.customA = 9;
-    if (state.customB > 9) state.customB = 9;
-    if (state.customA + state.customB > 10) state.customB = Math.max(1, 10 - state.customA);
-  } else {
-    if (state.customA < 2) state.customA = 2;
-    if (state.customB >= state.customA) state.customB = Math.max(1, state.customA - 1);
+function clampCustomEquation(edited = null) {
+  state.customA = Math.max(1, Math.min(9, state.customA));
+  state.customB = Math.max(1, Math.min(9, state.customB));
+  if (state.customOp === '-' && state.customB > state.customA) {
+    if (edited === 'b') state.customA = state.customB;
+    else if (edited === 'a') state.customB = state.customA;
+    else [state.customA, state.customB] = [state.customB, state.customA];
   }
 }
 
-function renderCustomMath({ speak = true, immediate = true } = {}) {
+function buildCustomAnswerStage(ans) {
+  if (ans <= 0) return { actors: [], props: [] };
+  if (ans <= 10) {
+    return { actors: [{ n: ans, x: 0, z: -3.5, scale: blockScale(ans) }], props: [] };
+  }
+  const ones = ans - 10;
+  const onesW = BLOCK_SPECS[ones].cols * 1.4;
+  return {
+    actors: [
+      { n: 10, x: -2.4, z: -3.5, scale: blockScale(10) },
+      { n: ones, x: 1.6 + onesW * 0.65, z: -3.5, scale: blockScale(ones) },
+    ],
+    props: [],
+  };
+}
+
+function renderCustomMath({ speak = true, immediate = true, edited = null } = {}) {
   clearAutoNext();
-  clampCustomEquation();
+  clampCustomEquation(edited);
   state.customSolved = false;
   const ans = state.customOp === '+' ? state.customA + state.customB : state.customA - state.customB;
   const opGlyph = state.customOp === '+' ? '+' : '−';
@@ -1457,12 +1492,17 @@ function renderCustomMath({ speak = true, immediate = true } = {}) {
   ui.customAVal.textContent = String(state.customA);
   ui.customBVal.textContent = String(state.customB);
   ui.customOpBtn.textContent = opGlyph;
+  if (ui.customADec) ui.customADec.disabled = state.customA <= 1;
+  if (ui.customAInc) ui.customAInc.disabled = state.customA >= 9;
+  if (ui.customBDec) ui.customBDec.disabled = state.customB <= 1;
+  if (ui.customBInc) ui.customBInc.disabled = state.customB >= 9;
   ui.practiceEq.textContent = `${state.customA} ${opGlyph} ${state.customB} = ?`;
 
+  const minChoice = state.customOp === '+' ? 2 : 0;
+  const maxChoice = state.customOp === '+' ? 18 : 9;
   ui.customChoices.innerHTML = '';
-  makeChoices(ans).forEach((num) => {
-    const spec = BLOCK_SPECS[num];
-    const col = num === 10 ? '#cc4b37' : spec.color;
+  makeChoices(ans, { min: minChoice, max: maxChoice }).forEach((num) => {
+    const col = choiceColor(num);
     const btn = document.createElement('button');
     btn.className = 'choice-card';
     btn.innerHTML = `<span class="choice-num" style="color:${col}">${num}</span>${renderDotsHtml(num, col)}`;
@@ -1471,16 +1511,21 @@ function renderCustomMath({ speak = true, immediate = true } = {}) {
         state.customSolved = true;
         btn.classList.add('correct');
         ui.practiceEq.textContent = `${state.customA} ${opGlyph} ${state.customB} = ${ans}`;
-        setStage({ actors: [{ n: ans, x: 0, z: -3.5, scale: blockScale(ans) }], props: [] }, false);
+        setStage(buildCustomAnswerStage(ans), false);
+        audio.cancelSpeech();
         audio.chimeCelebrate();
         for (const entry of activeStage) {
           if (entry.kind === 'block') triggerBlockHop(entry, 0.32);
         }
-        audio.speak(t().playCorrect(state.customA, state.customOp, state.customB, ans));
+        audio.speakSequence([t().playCorrect(state.customA, state.customOp, state.customB, ans)], { delay: 500 });
       } else {
-        audio.chimeNudge();
+        audio.cancelSpeech();
+        audio.chimePity();
         btn.classList.remove('nudge'); void btn.offsetWidth; btn.classList.add('nudge');
-        audio.speak(t().playTryAgainSpeak);
+        audio.speakSequence(
+          [t().playTryAgainSpeak, t().playAsk(state.customA, state.customOp, state.customB)],
+          { delay: 480, gap: 260 },
+        );
       }
     });
     ui.customChoices.appendChild(btn);
@@ -1587,28 +1632,30 @@ ui.practiceBtnPrev?.addEventListener('click', () => renderPracticeItem(state.pra
 ui.practiceBtnNext?.addEventListener('click', () => renderPracticeItem(state.practiceIndex + 1, { speak: true, immediate: true }));
 ui.practiceInlineNext?.addEventListener('click', () => renderPracticeItem(state.practiceIndex + 1, { speak: true, immediate: true }));
 
-// Custom Add & Subtract steppers inside Practice
-document.getElementById('custom-a-dec')?.addEventListener('click', () => {
-  state.customA = Math.max(state.customOp === '-' ? 2 : 1, state.customA - 1);
-  renderCustomMath({ speak: false });
+// Custom Add & Subtract steppers inside Practice (both boxes allow 1..9; speak on any change)
+ui.customADec?.addEventListener('click', () => {
+  if (state.customA <= 1) return;
+  state.customA -= 1;
+  renderCustomMath({ speak: true, edited: 'a' });
 });
-document.getElementById('custom-a-inc')?.addEventListener('click', () => {
-  state.customA = Math.min(state.customOp === '-' ? 10 : 9, state.customA + 1);
-  renderCustomMath({ speak: false });
+ui.customAInc?.addEventListener('click', () => {
+  if (state.customA >= 9) return;
+  state.customA += 1;
+  renderCustomMath({ speak: true, edited: 'a' });
 });
-document.getElementById('custom-b-dec')?.addEventListener('click', () => {
-  state.customB = Math.max(1, state.customB - 1);
-  renderCustomMath({ speak: false });
+ui.customBDec?.addEventListener('click', () => {
+  if (state.customB <= 1) return;
+  state.customB -= 1;
+  renderCustomMath({ speak: true, edited: 'b' });
 });
-document.getElementById('custom-b-inc')?.addEventListener('click', () => {
-  const maxB = state.customOp === '-' ? Math.max(1, state.customA - 1) : Math.max(1, 10 - state.customA);
-  state.customB = Math.min(maxB, state.customB + 1);
-  renderCustomMath({ speak: false });
+ui.customBInc?.addEventListener('click', () => {
+  if (state.customB >= 9) return;
+  state.customB += 1;
+  renderCustomMath({ speak: true, edited: 'b' });
 });
 ui.customOpBtn?.addEventListener('click', () => {
   state.customOp = state.customOp === '+' ? '-' : '+';
-  if (state.customOp === '-' && state.customA < 3) { state.customA = 5; state.customB = 2; }
-  renderCustomMath({ speak: false });
+  renderCustomMath({ speak: true, edited: 'op' });
 });
 
 // Expose debug & capture helpers cleanly

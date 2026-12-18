@@ -379,30 +379,19 @@ function countingSheet(prism, cols, rows) {
       g.beginPath();
       g.roundRect(x + 6, y + 6, cell - 12, cell - 12, 10);
       // Keep the eyes readable on the last row, even on the one-cell figure.
-      const alpha = y === 0 ? 0.025 : current ? 0.18 : 0.07;
-      g.fillStyle = `rgba(255,233,120,${alpha})`;
+      const alpha = y === 0 ? (current ? 0.18 : 0.09) : (current ? 0.48 : 0.24);
+      g.fillStyle = `rgba(255, 224, 72, ${alpha})`;
       g.fill();
-      g.lineWidth = 8;
-      g.strokeStyle = '#dd8a23';
+      g.save();
+      g.shadowColor = 'rgba(255, 198, 42, 0.85)';
+      g.shadowBlur = current ? 14 : 6;
+      g.lineWidth = current ? 12 : 9;
+      g.strokeStyle = current ? 'rgba(232, 128, 12, 0.96)' : 'rgba(218, 124, 18, 0.85)';
       g.stroke();
-      g.lineWidth = current ? 5 : 3;
-      g.strokeStyle = current ? '#fffcec' : '#ffec9d';
+      g.restore();
+      g.lineWidth = current ? 6 : 4;
+      g.strokeStyle = current ? '#fffbe0' : '#ffe378';
       g.stroke();
-      // A tiny cut-paper twinkle marks the newest square without hiding the face.
-      if (current) {
-        g.beginPath();
-        const cx = x + 14, cy = y + 14;
-        g.moveTo(cx, cy - 13);
-        for (const [dx, dy] of [[4,-4],[13,0],[4,4],[0,13],[-4,4],[-13,0],[-4,-4]]) {
-          g.lineTo(cx + dx, cy + dy);
-        }
-        g.closePath();
-        g.lineWidth = 2;
-        g.strokeStyle = '#d48016';
-        g.stroke();
-        g.fillStyle = '#fffef0';
-        g.fill();
-      }
     }
     texture.needsUpdate = true;
   }

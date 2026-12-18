@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ALL_LESSONS, UI_COPY, StoryAudio, getNumberSplits, cycleSplit, swipeStep,
+  ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio,
+  getNumberSplits, cycleSplit, swipeStep, makeChoices,
 } from '../story.js';
 
 test('1–10: cycle through every ordered positive sum and back to the whole', () => {
@@ -135,5 +136,56 @@ test('muted, unavailable, failed, and stalled speech still light all ten cells',
     for (let n = 1; n <= 10; n++) advance();
     assert.deepEqual(beats, [1,2,3,4,5,6,7,8,9,10], mode);
   }
+  assert.equal(said.length, 2);
+});
+
+test('custom 1-9 ranges cover 0..18 words and choice generation', () => {
+  assert.equal(NUMBER_WORDS.length, 19);
+  assert.equal(NUMBER_WORDS_ZH.length, 19);
+  assert.equal(NUMBER_WORDS[0], 'Zero');
+  assert.equal(NUMBER_WORDS[18], 'Eighteen');
+  assert.equal(NUMBER_WORDS_ZH[0], '零');
+  assert.equal(NUMBER_WORDS_ZH[18], '十八');
+  assert.equal(UI_COPY.en.playCorrect(9, '+', 9, 18), 'Nine plus nine equals eighteen!');
+  assert.equal(UI_COPY.zh.playCorrect(9, '+', 9, 18), '九加九等于十八！');
+  assert.equal(UI_COPY.en.playCorrect(5, '-', 5, 0), 'Five minus five equals zero!');
+  assert.equal(UI_COPY.zh.playCorrect(5, '-', 5, 0), '五减五等于零！');
+
+  for (const [ans, min, max] of [[18, 2, 18], [0, 0, 9], [11, 2, 18]]) {
+    const choices = makeChoices(ans, { min, max });
+    assert.equal(choices.length, 3);
+    assert.equal(new Set(choices).size, 3);
+    assert.ok(choices.includes(ans));
+    assert.ok(choices.every((c) => c >= min && c <= max));
+  }
+});
+
+test('speakSequence delays after chime, chains lines, and cancels cleanly', t => {
+  const { audio, said, advance } = narrator(t, 'zh');
+  audio.speakSequence(['换个数字试试！', '一加二等于几？'], { delay: 500, gap: 260 });
+  assert.equal(said.length, 0);
+  assert.equal(audio.narrating, true);
+
+  advance(499);
+  assert.equal(said.length, 0);
+  advance(1);
+  assert.deepEqual(said.map((u) => u.text), ['换个数字试试！']);
+  said[0].onstart();
+  said[0].onend();
+
+  advance(259);
+  assert.equal(said.length, 1);
+  advance(1);
+  assert.deepEqual(said.map((u) => u.text), ['换个数字试试！', '一加二等于几？']);
+  said[1].onstart();
+  said[1].onend();
+  assert.equal(audio._seqRun, null);
+  audio._lastSpeechEnd -= 400;
+  assert.equal(audio.narrating, false);
+
+  audio.speakSequence(['三减一等于二！'], { delay: 500 });
+  advance(200);
+  audio.cancelSpeech();
+  advance(400);
   assert.equal(said.length, 2);
 });

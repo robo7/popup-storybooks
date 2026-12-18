@@ -3,8 +3,14 @@
 
 import { StoryVoice } from './story-voice.js?v=20261217-voice';
 
-export const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-export const NUMBER_WORDS_ZH = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+export const NUMBER_WORDS = [
+  'Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+  'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen',
+];
+export const NUMBER_WORDS_ZH = [
+  '零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十',
+  '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八',
+];
 let _lastAnswerSlot = -1;
 
 function equationWords(a, op, b, lang) {
@@ -354,6 +360,8 @@ export class StoryAudio {
     this._activeUtterance = null;
     this._countTimer = null;
     this._countRun = null;
+    this._seqTimer = null;
+    this._seqRun = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       this._pickVoices();
       window.speechSynthesis.addEventListener?.('voiceschanged', () => this._pickVoices());
@@ -421,7 +429,8 @@ export class StoryAudio {
     if (firstUnlock && playPending && this.pendingSpeech && !this.muted) {
       const pending = this.pendingSpeech;
       this.pendingSpeech = null;
-      this.speak(pending.text, pending.opts);
+      if (pending.lines) this.speakSequence(pending.lines, pending.opts);
+      else this.speak(pending.text, pending.opts);
     } else if (!playPending) {
       this.pendingSpeech = null;
     }
@@ -441,13 +450,20 @@ export class StoryAudio {
     this._countRun = null;
   }
 
+  _stopSeq() {
+    clearTimeout(this._seqTimer);
+    this._seqTimer = null;
+    this._seqRun = null;
+  }
+
   get narrating() {
-    return Boolean(this.recording.active || this._activeUtterance || this._speakTimer) ||
+    return Boolean(this.recording.active || this._activeUtterance || this._speakTimer || this._seqRun) ||
       performance.now() - this._lastSpeechEnd < 320;
   }
 
   cancelSpeech() {
     this._stopCount();
+    this._stopSeq();
     this._stopVoice();
   }
 
@@ -471,7 +487,42 @@ export class StoryAudio {
 
   speak(text, opts = {}) {
     this._stopCount();
+    this._stopSeq();
     this._utter(text, opts);
+  }
+
+  /** Speak one or more lines in order, optionally delaying the first line after an SFX chime. */
+  speakSequence(lines, { delay = 0, gap = 260 } = {}) {
+    this.cancelSpeech();
+    const queue = (Array.isArray(lines) ? lines : [lines]).filter(Boolean);
+    if (!queue.length || this.muted || typeof window === 'undefined') return;
+    if (!this.unlocked) {
+      this.pendingSpeech = { lines: queue, opts: { delay: 0, gap } };
+      return;
+    }
+    const run = this._seqRun = {};
+    const step = (index) => {
+      if (this._seqRun !== run || this.muted) return;
+      this._utter(queue[index], {
+        onDone: () => {
+          if (this._seqRun !== run) return;
+          if (index + 1 < queue.length) {
+            this._seqTimer = setTimeout(() => {
+              if (this._seqRun === run) step(index + 1);
+            }, gap);
+          } else {
+            this._seqRun = null;
+          }
+        },
+      });
+    };
+    if (delay > 0) {
+      this._seqTimer = setTimeout(() => {
+        if (this._seqRun === run) step(0);
+      }, delay);
+    } else {
+      step(0);
+    }
   }
 
   _utter(text, opts = {}) {
@@ -598,22 +649,30 @@ export class StoryAudio {
     else count(1);
   }
 
-  /** Short, bouncy childlike "ding-dong!" reward chime (~0.26s total). */
+  /** Playful 0.50s ascending toy-marimba celebration fanfare (C6 -> E6 -> G6 -> C7). */
   chimeCelebrate() {
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime + 0.01;
-    playToyDing(ctx, 1046.5, now, { vol: 0.18, dur: 0.17 });        // C6
-    playToyDing(ctx, 1567.98, now + 0.075, { vol: 0.22, dur: 0.22 }); // G6
+    playToyDing(ctx, 1046.5, now, { vol: 0.17, dur: 0.16 });
+    playToyDing(ctx, 1318.51, now + 0.09, { vol: 0.18, dur: 0.16 });
+    playToyDing(ctx, 1567.98, now + 0.18, { vol: 0.2, dur: 0.18 });
+    playToyDing(ctx, 2093.0, now + 0.28, { vol: 0.24, dur: 0.24 });
   }
 
-  /** Soft, short playful "boop-boop" nudge (~0.18s total, never harsh or long). */
-  chimeNudge() {
+  /** Gentle descending cartoon pity chime (~0.48s total) for wrong answers. */
+  chimePity() {
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime + 0.01;
-    playSoftBoop(ctx, 392, 310, now, { vol: 0.14, dur: 0.09 });
-    playSoftBoop(ctx, 310, 245, now + 0.08, { vol: 0.12, dur: 0.1 });
+    playSoftBoop(ctx, 440, 415, now, { vol: 0.15, dur: 0.14 });
+    playSoftBoop(ctx, 392, 370, now + 0.14, { vol: 0.14, dur: 0.14 });
+    playSoftBoop(ctx, 349, 277, now + 0.28, { vol: 0.15, dur: 0.22 });
+  }
+
+  /** Backwards-compatible alias for wrong-choice nudge SFX. */
+  chimeNudge() {
+    this.chimePity();
   }
 }
 
@@ -635,14 +694,16 @@ export function swipeStep(dx, dy, width) {
 }
 
 /**
- * Generate 3 distinct friendly choices in [1..10] containing `answer`, with the correct
+ * Generate 3 distinct friendly choices in [min..max] containing `answer`, with the correct
  * answer distributed across Left (0), Middle (1), and Right (2) — never stuck in the middle.
  */
-export function makeChoices(answer) {
+export function makeChoices(answer, { min = 1, max = 10 } = {}) {
   const near = [answer - 2, answer - 1, answer + 1, answer + 2, answer - 3, answer + 3]
-    .filter((v) => v >= 1 && v <= 10 && v !== answer);
-  const fallback = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    .filter((v) => v !== answer && !near.includes(v));
+    .filter((v) => v >= min && v <= max && v !== answer);
+  const fallback = [];
+  for (let v = min; v <= max; v++) {
+    if (v !== answer && !near.includes(v)) fallback.push(v);
+  }
 
   // Shuffle near distractors so distractor pairs vary cleanly
   for (let i = near.length - 1; i > 0; i--) {
