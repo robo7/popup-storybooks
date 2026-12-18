@@ -276,7 +276,7 @@ function makeTopPaint(n) {
 }
 
 /** Build the cut-paper Numberling numeral card standing on top of a Number Block. */
-function makeNumberlingCard(n, paper, seed) {
+export function makeNumberlingCard(n, paper, seed) {
   const spec = BLOCK_SPECS[n];
   const isWide = n >= 10;
   const w = isWide ? 1.55 : 1.15;
@@ -493,6 +493,7 @@ export function createNumberBlock(n, paper, seed = 100) {
   };
   wrapper.userData.updateLights = (dt) => lights?.update(dt);
   wrapper.userData.prism = prism;
+  wrapper.userData.numCard = numCard;
   wrapper.userData.leftArm = leftArm;
   wrapper.userData.rightArm = rightArm;
   wrapper.userData.numberValue = n;

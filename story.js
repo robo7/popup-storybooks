@@ -681,6 +681,18 @@ export function getNumberSplits(n) {
   return Array.from({ length: n - 1 }, (_, i) => [i + 1, n - i - 1]);
 }
 
+/** Compute flush edge-to-edge centered X positions for two blocks merged into one whole. */
+export function mergedPairLayout(leftCols, rightCols, unit, scale = 1) {
+  const wA = leftCols * unit * scale;
+  const wB = rightCols * unit * scale;
+  const seam = 0.04 * scale;
+  return {
+    leftX: -(wB + seam) / 2,
+    rightX: (wA + seam) / 2,
+    totalWidth: wA + wB + seam,
+  };
+}
+
 // Index zero is the whole number; each next position is the left addend.
 export function cycleSplit(n, current, direction = 1) {
   const a = ((current?.[0] ?? 0) + direction + n) % n;

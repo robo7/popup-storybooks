@@ -3,9 +3,9 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, layeredCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from './harness.js?v=20261218-1';
-import { BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp } from './blocks.js?v=20261218-1';
-import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep } from './story.js?v=20261218-1';
+import { createHarness } from './harness.js?v=20261218-2';
+import { UNIT, BLOCK_SPECS, createNumberBlock, createOperatorCard, createStoryProp, makeNumberlingCard } from './blocks.js?v=20261218-2';
+import { NUMBER_GROUPS, ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio, makeChoices, getNumberSplits, cycleSplit, swipeStep, mergedPairLayout } from './story.js?v=20261218-2';
 
 // ---- 1. Palette (derived for Number Meadow: warm spring cream ground, muted paper foliage, rich block inks) ----
 const C = {
@@ -645,6 +645,19 @@ function getOrCreateOperator(sym) {
   return entry;
 }
 
+const badgePool = new Map();     // key `${n}` -> { hinge, node, n }
+function getOrCreateWholeBadge(n) {
+  if (badgePool.has(n)) return badgePool.get(n);
+  const node = makeNumberlingCard(n, H.paper, 2700 + n * 43);
+  node.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  const h = H.popup(null, null, { node, height: 1.4, x: 0, z: -3.4, yaw: 0, level: true, effects: 1 });
+  h.group.visible = false;
+  h.set(0);
+  const entry = { key: `badge:${n}`, kind: 'badge', n, hinge: h, node, hopT: -1 };
+  badgePool.set(n, entry);
+  return entry;
+}
+
 function getOrCreateProp(kind, slot = 0) {
   const key = `${kind}#${slot}`;
   if (propPool.has(key)) return propPool.get(key);
@@ -659,12 +672,15 @@ function getOrCreateProp(kind, slot = 0) {
 
 /** Fold down old stage pieces cleanly and unfold new actors/operators/props onto the picnic mat. */
 function setStage({ actors = [], operator = null, props = [] }, immediate = false) {
-  // Reused actors must never retain light, height or tilt from a previous page.
+  // Reused actors must never retain light, height, tilt or merge overrides from a previous page.
   for (const old of activeStage) {
     if (old.kind !== 'block') continue;
     old.node.userData.lightCells(0);
     old.node.userData.prism.position.y = 0;
     old.node.userData.prism.rotation.z = 0;
+    if (old.node.userData.leftArm) old.node.userData.leftArm.visible = true;
+    if (old.node.userData.rightArm) old.node.userData.rightArm.visible = true;
+    if (old.node.userData.numCard) old.node.userData.numCard.visible = true;
     old.hopping = false;
   }
   const nextEntries = [];
@@ -721,6 +737,11 @@ function setStage({ actors = [], operator = null, props = [] }, immediate = fals
     entry.hinge.group.position.z = z;
     entry.hinge.group.rotation.y = yaw;
     entry.node.scale.setScalar(sc);
+    if (entry.kind === 'block') {
+      if (entry.node.userData.leftArm) entry.node.userData.leftArm.visible = true;
+      if (entry.node.userData.rightArm) entry.node.userData.rightArm.visible = true;
+      if (entry.node.userData.numCard) entry.node.userData.numCard.visible = true;
+    }
     entry.baseX = x;
     entry.baseZ = z;
     entry.glide = null;
@@ -737,11 +758,13 @@ function triggerBlockHop(entry, delay = 0, counting = false) {
 }
 
 /** Smooth horizontal hop-glide along the picnic mat for combine/split story animations. */
-function startBlockGlide(entry, targetX, duration = 0.95) {
+function startBlockGlide(entry, targetX, duration = 0.95, { targetYaw = null } = {}) {
   if (!entry) return;
   entry.glide = {
     x0: entry.hinge.group.position.x,
     x1: targetX,
+    yaw0: entry.hinge.group.rotation.y,
+    yaw1: targetYaw ?? entry.hinge.group.rotation.y,
     t: 0,
     dur: duration,
   };
@@ -763,10 +786,16 @@ function updateStageAnimations(t, dt) {
       const u = Math.min(1, entry.glide.t / entry.glide.dur);
       const ease = u * u * (3 - 2 * u);
       entry.hinge.group.position.x = entry.glide.x0 + (entry.glide.x1 - entry.glide.x0) * ease;
+      entry.hinge.group.rotation.y = entry.glide.yaw0 + (entry.glide.yaw1 - entry.glide.yaw0) * ease;
       if (entry.kind === 'block') {
-        entry.node.userData.prism.position.y = Math.sin(u * Math.PI) * 0.72;
+        entry.node.userData.prism.position.y = Math.sin(u * Math.PI) * 0.45;
       }
-      if (u >= 1) entry.glide = null;
+      if (u >= 1) {
+        entry.hinge.group.position.x = entry.glide.x1;
+        entry.hinge.group.rotation.y = entry.glide.yaw1;
+        if (entry.kind === 'block') entry.node.userData.prism.position.y = 0;
+        entry.glide = null;
+      }
     }
 
     if (entry.kind !== 'block') continue;
@@ -817,6 +846,7 @@ function foldMeadow(open) {
   if (!open) {
     audio.cancelSpeech();
     clearAutoNext();
+    clearMeetMerge();
   }
   ui.meetNav.hidden = !open || state.mode !== 'meet';
   const maxOrder = sceneryHinges.length ? Math.max(...sceneryHinges.map((h) => h.order)) : 0;
@@ -857,6 +887,10 @@ const state = {
   mode: 'meet',           // 'meet' | 'practice'
   meetN: 1,
   meetSplit: null,        // null (whole) | [a, b] (split combination a + b = meetN)
+  meetMerged: false,
+  meetMergeTimer: null,
+  meetBadgeTimer: null,
+  meetMergeRun: null,
   // Practice sub-mode: 'quiz' (1-10 shape-matched) | 'custom' (Add & Subtract)
   practiceSub: 'quiz',
   practiceIndex: 0,
@@ -888,6 +922,15 @@ function clearAutoNext() {
     clearTimeout(state.autoNextTimer);
     state.autoNextTimer = null;
   }
+}
+
+function clearMeetMerge() {
+  clearTimeout(state.meetMergeTimer);
+  clearTimeout(state.meetBadgeTimer);
+  state.meetMergeTimer = null;
+  state.meetBadgeTimer = null;
+  state.meetMergeRun = null;
+  state.meetMerged = false;
 }
 
 function blockScale(n) {
@@ -1079,10 +1122,7 @@ function readCurrentStage() {
   syncTapReadPill();
   if (state.mode === 'meet') {
     if (state.meetSplit) {
-      const [a, b] = state.meetSplit;
-      for (const entry of activeStage) triggerBlockHop(entry);
-      audio.chimeDing();
-      audio.speak(t().meetSplitSpeak(state.meetN, a, b));
+      renderMeet(state.meetN, { split: state.meetSplit, speak: true, immediate: true });
     } else {
       playMeetCount();
     }
@@ -1206,6 +1246,7 @@ function setLang(lang, { speakNow = false } = {}) {
   } catch {
     // ignore
   }
+  clearMeetMerge();
   audio.setLang(next);
   applyStaticCopy();
 
@@ -1300,7 +1341,65 @@ function renderMeetSplitBar(n) {
   if (!strip.hidden) strip.children[active].scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
+function triggerMeetMerge(run, n, a, b, sc) {
+  if (state.meetMergeRun !== run || !bookOpen || state.mode !== 'meet' || !state.meetSplit || state.meetMerged) return;
+  clearTimeout(state.meetMergeTimer);
+  state.meetMergeTimer = null;
+  state.meetMerged = true;
+
+  let leftEntry = null;
+  let rightEntry = null;
+  let opEntry = null;
+  for (const entry of activeStage) {
+    if (entry.kind === 'block') {
+      if (!leftEntry) leftEntry = entry;
+      else if (!rightEntry) rightEntry = entry;
+    } else if (entry.kind === 'op') {
+      opEntry = entry;
+    }
+  }
+  if (!leftEntry || !rightEntry) return;
+
+  if (opEntry) {
+    activeStage.delete(opEntry);
+    foldingOut.add(opEntry);
+    H.fold(opEntry.hinge, false, 0);
+  }
+
+  // Hide touching inner arms so joined blocks meet cleanly edge-to-edge
+  if (leftEntry.node.userData.rightArm) leftEntry.node.userData.rightArm.visible = false;
+  if (rightEntry.node.userData.leftArm) rightEntry.node.userData.leftArm.visible = false;
+
+  const { leftX, rightX } = mergedPairLayout(BLOCK_SPECS[a].cols, BLOCK_SPECS[b].cols, UNIT, sc);
+  leftEntry.baseX = leftX;
+  rightEntry.baseX = rightX;
+  startBlockGlide(leftEntry, leftX, 0.62, { targetYaw: 0 });
+  startBlockGlide(rightEntry, rightX, 0.62, { targetYaw: 0 });
+
+  state.meetBadgeTimer = setTimeout(() => {
+    state.meetBadgeTimer = null;
+    if (state.meetMergeRun !== run || !bookOpen || state.mode !== 'meet' || !state.meetMerged) return;
+    if (leftEntry.node.userData.numCard) leftEntry.node.userData.numCard.visible = false;
+    if (rightEntry.node.userData.numCard) rightEntry.node.userData.numCard.visible = false;
+
+    const topY = Math.max(BLOCK_SPECS[a].rows, BLOCK_SPECS[b].rows) * UNIT * sc + 0.04;
+    const badge = getOrCreateWholeBadge(n);
+    foldingOut.delete(badge);
+    badge.hinge.group.visible = true;
+    badge.hinge.group.position.set(0, topY, -3.35);
+    badge.hinge.group.rotation.y = 0;
+    badge.node.scale.setScalar(sc);
+    H.fold(badge.hinge, true, 0);
+    activeStage.add(badge);
+
+    audio.chimeDing(88);
+    triggerBlockHop(leftEntry, 0, true);
+    triggerBlockHop(rightEntry, 0, true);
+  }, 540);
+}
+
 function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
+  clearMeetMerge();
   audio.cancelSpeech();
   state.meetN = Math.max(1, Math.min(10, n));
   state.meetSplit = Array.isArray(split) ? split : null;
@@ -1313,12 +1412,13 @@ function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
 
   if (state.meetSplit) {
     const [a, b] = state.meetSplit;
+    const sc = Math.min(blockScale(a), blockScale(b));
     const leftW = BLOCK_SPECS[a].cols * 1.4;
     const rightW = BLOCK_SPECS[b].cols * 1.4;
     setStage({
       actors: [
-        { n: a, x: -(2.5 + leftW * 0.68), z: -3.4, scale: blockScale(a) },
-        { n: b, x: 2.5 + rightW * 0.68, z: -3.4, scale: blockScale(b) },
+        { n: a, x: -(2.5 + leftW * 0.68), z: -3.4, scale: sc },
+        { n: b, x: 2.5 + rightW * 0.68, z: -3.4, scale: sc },
       ],
       operator: { sym: '+', x: 0, z: -3.2 },
       props: [],
@@ -1330,9 +1430,23 @@ function renderMeet(n, { split = null, speak = true, immediate = true } = {}) {
         delay += 0.14;
       }
     }
-    if (speak) {
+    const run = state.meetMergeRun = {};
+    if (speak && !audio.muted && audio.unlocked) {
       audio.chimeDing();
-      audio.speak(t().meetSplitSpeak(state.meetN, a, b));
+      audio.speak(t().meetSplitSpeak(state.meetN, a, b), {
+        onDone: () => {
+          if (state.meetMergeRun !== run) return;
+          clearTimeout(state.meetMergeTimer);
+          state.meetMergeTimer = setTimeout(() => triggerMeetMerge(run, state.meetN, a, b, sc), 180);
+        },
+      });
+      state.meetMergeTimer = setTimeout(() => triggerMeetMerge(run, state.meetN, a, b, sc), 4200);
+    } else {
+      if (speak && !audio.muted) {
+        audio.chimeDing();
+        audio.speak(t().meetSplitSpeak(state.meetN, a, b));
+      }
+      state.meetMergeTimer = setTimeout(() => triggerMeetMerge(run, state.meetN, a, b, sc), 1200);
     }
   } else {
     setStage({
@@ -1575,7 +1689,7 @@ function fitExercise() {
 window.addEventListener('resize', () => {
   fitExercise();
   // Re-flow an already displayed sum on rotation without restarting speech.
-  if (activeStage.size === 3) {
+  if (!state.meetMerged && activeStage.size === 3) {
     const spacing = window.innerWidth < window.innerHeight ? 0.78 : 1;
     for (const entry of activeStage) entry.hinge.group.position.x = entry.baseX * spacing;
   }
@@ -1583,6 +1697,7 @@ window.addEventListener('resize', () => {
 
 function switchMode(mode) {
   clearAutoNext();
+  clearMeetMerge();
   state.mode = mode;
   ui.meetNav.hidden = !canTurn();
   audio.cancelSpeech();

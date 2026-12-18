@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALL_LESSONS, NUMBER_WORDS, NUMBER_WORDS_ZH, UI_COPY, StoryAudio,
-  getNumberSplits, cycleSplit, swipeStep, makeChoices,
+  getNumberSplits, cycleSplit, swipeStep, makeChoices, mergedPairLayout,
 } from '../story.js';
 
 test('1–10: cycle through every ordered positive sum and back to the whole', () => {
@@ -188,4 +188,19 @@ test('speakSequence delays after chime, chains lines, and cancels cleanly', t =>
   audio.cancelSpeech();
   advance(400);
   assert.equal(said.length, 2);
+});
+
+test('mergedPairLayout joins uneven and symmetric pairs centered at x=0 with minimal seam', () => {
+  const u = 1.38;
+  const asym = mergedPairLayout(2, 1, u, 1); // 4 (2 cols) + 1 (1 col)
+  assert.ok(asym.leftX < 0 && asym.rightX > 0);
+  const leftOuter = asym.leftX - (2 * u) / 2;
+  const leftInner = asym.leftX + (2 * u) / 2;
+  const rightInner = asym.rightX - (1 * u) / 2;
+  const rightOuter = asym.rightX + (1 * u) / 2;
+  assert.ok(Math.abs(leftOuter + rightOuter) < 1e-9);
+  assert.ok(Math.abs((rightInner - leftInner) - 0.04) < 1e-9);
+
+  const sym = mergedPairLayout(1, 1, u, 0.92); // scaled 5 = 2 + 3 or 2 + 2
+  assert.ok(Math.abs(sym.leftX + sym.rightX) < 1e-9);
 });
